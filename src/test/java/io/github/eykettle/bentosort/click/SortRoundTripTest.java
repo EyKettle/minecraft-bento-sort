@@ -8,6 +8,7 @@ import io.github.eykettle.bentosort.family.FamilyId;
 import io.github.eykettle.bentosort.family.FamilyResolverChain;
 import io.github.eykettle.bentosort.family.FamilyResolver;
 import io.github.eykettle.bentosort.family.ItemId;
+import io.github.eykettle.bentosort.family.StackKey;
 import io.github.eykettle.bentosort.family.TagIndex;
 import io.github.eykettle.bentosort.layout.ContainerShape;
 import io.github.eykettle.bentosort.layout.RegionLayout;
@@ -35,7 +36,7 @@ import org.junit.jupiter.api.Test;
  */
 class SortRoundTripTest {
 
-    private static final ToIntFunction<ItemId> SIXTY_FOUR = item -> 64;
+    private static final ToIntFunction<StackKey> SIXTY_FOUR = item -> 64;
     private static final int CHEST_WIDTH = 9;
     private static final int CHEST_HEIGHT = 3;
 
@@ -71,7 +72,7 @@ class SortRoundTripTest {
     }
 
     private static SlotTarget.SlotState stack(String item, int count) {
-        return new SlotTarget.SlotState(ItemId.parse(item), count);
+        return new SlotTarget.SlotState(StackKey.parse(item), count);
     }
 
     private static boolean replayReaches(CursorInventory start, SlotTarget target) {
@@ -99,7 +100,7 @@ class SortRoundTripTest {
             String item = ITEMS.get(index);
             int count = 1 + random.nextInt(64);
             cells.set(positions.get(index), stack(item, count));
-            stacks.add(new ItemStackSpec(ItemId.parse(item), count, 64));
+            stacks.add(ItemStackSpec.of(ItemId.parse(item), count, 64));
         }
 
         Optional<SlotTarget> target = planner().target(stacks);
@@ -114,7 +115,7 @@ class SortRoundTripTest {
     void anOverfullChestGetsNoTarget() {
         List<ItemStackSpec> stacks = new ArrayList<>();
         for (int index = 0; index < 18; index++) {
-            stacks.add(new ItemStackSpec(ItemId.parse(ITEMS.get(index)), 1, 64));
+            stacks.add(ItemStackSpec.of(ItemId.parse(ITEMS.get(index)), 1, 64));
         }
 
         // Nine regions hold nine item types at the loosest level, so eighteen is
@@ -133,9 +134,9 @@ class SortRoundTripTest {
         cells.set(3, stack("minecraft:iron_ingot", 64));
         cells.set(11, stack("minecraft:iron_block", 12));
         List<ItemStackSpec> stacks = List.of(
-                new ItemStackSpec(ItemId.parse("minecraft:iron_ingot"), 64, 64),
-                new ItemStackSpec(ItemId.parse("minecraft:iron_block"), 12, 64),
-                new ItemStackSpec(ItemId.parse("minecraft:iron_nugget"), 40, 64));
+                ItemStackSpec.of(ItemId.parse("minecraft:iron_ingot"), 64, 64),
+                ItemStackSpec.of(ItemId.parse("minecraft:iron_block"), 12, 64),
+                ItemStackSpec.of(ItemId.parse("minecraft:iron_nugget"), 40, 64));
 
         Optional<SlotTarget> target = planner().target(stacks);
 
@@ -151,7 +152,7 @@ class SortRoundTripTest {
         cells.set(1, stack("minecraft:iron_ingot", 64));
         cells.set(9, stack("minecraft:iron_ingot", 20));
         List<ItemStackSpec> stacks = List.of(
-                new ItemStackSpec(ItemId.parse("minecraft:iron_ingot"), 148, 64));
+                ItemStackSpec.of(ItemId.parse("minecraft:iron_ingot"), 148, 64));
 
         Optional<SlotTarget> target = planner().target(stacks);
 
@@ -163,8 +164,8 @@ class SortRoundTripTest {
     @DisplayName("sorting an already sorted chest plans no clicks at all")
     void anAlreadySortedChestPlansNothing() {
         List<ItemStackSpec> stacks = List.of(
-                new ItemStackSpec(ItemId.parse("minecraft:iron_ingot"), 30, 64),
-                new ItemStackSpec(ItemId.parse("minecraft:gold_ingot"), 12, 64));
+                ItemStackSpec.of(ItemId.parse("minecraft:iron_ingot"), 30, 64),
+                ItemStackSpec.of(ItemId.parse("minecraft:gold_ingot"), 12, 64));
         SlotTarget target = planner().target(stacks).orElseThrow();
         CursorInventory current = chest(target.cells());
         List<Click> plan = new ClickPlanner(SIXTY_FOUR).plan(current, target);
@@ -176,10 +177,10 @@ class SortRoundTripTest {
     @DisplayName("many different starting arrangements all reach the same layout")
     void manyArrangementsReachOneLayout() {
         List<ItemStackSpec> stacks = List.of(
-                new ItemStackSpec(ItemId.parse("minecraft:iron_ingot"), 70, 64),
-                new ItemStackSpec(ItemId.parse("minecraft:gold_ingot"), 5, 64),
-                new ItemStackSpec(ItemId.parse("minecraft:coal"), 12, 64),
-                new ItemStackSpec(ItemId.parse("minecraft:diamond"), 3, 64));
+                ItemStackSpec.of(ItemId.parse("minecraft:iron_ingot"), 70, 64),
+                ItemStackSpec.of(ItemId.parse("minecraft:gold_ingot"), 5, 64),
+                ItemStackSpec.of(ItemId.parse("minecraft:coal"), 12, 64),
+                ItemStackSpec.of(ItemId.parse("minecraft:diamond"), 3, 64));
         SlotTarget target = planner().target(stacks).orElseThrow();
 
         Random random = new Random(7L);
@@ -210,8 +211,8 @@ class SortRoundTripTest {
         cells.set(9, stack("minecraft:iron_ingot", 10));
         cells.set(18, stack("minecraft:gold_ingot", 9));
         List<ItemStackSpec> stacks = List.of(
-                new ItemStackSpec(ItemId.parse("minecraft:iron_ingot"), 10, 64),
-                new ItemStackSpec(ItemId.parse("minecraft:gold_ingot"), 9, 64));
+                ItemStackSpec.of(ItemId.parse("minecraft:iron_ingot"), 10, 64),
+                ItemStackSpec.of(ItemId.parse("minecraft:gold_ingot"), 9, 64));
 
         SlotTarget target = planner().target(stacks).orElseThrow();
 
@@ -227,7 +228,7 @@ class SortRoundTripTest {
         cells.set(13, stack("minecraft:stone", 20));
         cells.set(21, stack("minecraft:stone", 20));
         List<ItemStackSpec> stacks = List.of(
-                new ItemStackSpec(ItemId.parse("minecraft:stone"), 60, 64));
+                ItemStackSpec.of(ItemId.parse("minecraft:stone"), 60, 64));
 
         SlotTarget target = planner().target(stacks).orElseThrow();
 
@@ -243,7 +244,7 @@ class SortRoundTripTest {
         cells.set(0, stack("minecraft:iron_ingot", 7));
 
         Optional<SlotTarget> target = planner().target(
-                List.of(new ItemStackSpec(ItemId.parse("minecraft:iron_ingot"), 7, 64)));
+                List.of(ItemStackSpec.of(ItemId.parse("minecraft:iron_ingot"), 7, 64)));
 
         assertTrue(target.isPresent());
         assertEquals(FamilyId.of("minecraft:iron"),

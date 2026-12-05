@@ -140,6 +140,6 @@ class PlacementTest {
     }
 
     private static ItemStackSpec stack(String path, int count, int maxStackSize) {
-        return new ItemStackSpec(ItemId.parse("minecraft:" + path), count, maxStackSize);
+        return ItemStackSpec.of(ItemId.parse("minecraft:" + path), count, maxStackSize);
     }
 }

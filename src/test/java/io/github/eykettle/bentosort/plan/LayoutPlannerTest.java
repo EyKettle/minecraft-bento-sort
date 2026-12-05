@@ -149,7 +149,7 @@ class LayoutPlannerTest {
         SlotTarget target = planner.target(List.of(
                 stack("iron_ingot", 64), stack("gold_ingot", 64))).orElseThrow();
 
-        assertEquals("gold_ingot", target.itemAt(0).orElseThrow().path());
+        assertEquals("gold_ingot", target.itemAt(0).orElseThrow().item().path());
     }
 
     @Test
@@ -163,8 +163,8 @@ class LayoutPlannerTest {
         SlotTarget target = planner.target(List.of(
                 stack("zinc_ingot", 64), stack("gold_ingot", 64))).orElseThrow();
 
-        assertEquals("gold_ingot", target.itemAt(0).orElseThrow().path());
-        assertEquals("zinc_ingot", target.itemAt(9).orElseThrow().path());
+        assertEquals("gold_ingot", target.itemAt(0).orElseThrow().item().path());
+        assertEquals("zinc_ingot", target.itemAt(9).orElseThrow().item().path());
     }
 
     @Test
@@ -176,7 +176,7 @@ class LayoutPlannerTest {
 
         SlotTarget target = planner.target(List.of(stack("redstone", 64))).orElseThrow();
 
-        assertEquals("redstone", target.itemAt(0).orElseThrow().path());
+        assertEquals("redstone", target.itemAt(0).orElseThrow().item().path());
     }
 
     @Test
@@ -223,7 +223,7 @@ class LayoutPlannerTest {
     }
 
     private static ItemStackSpec stack(String path, int count) {
-        return new ItemStackSpec(ItemId.parse("minecraft:" + path), count, 64);
+        return ItemStackSpec.of(ItemId.parse("minecraft:" + path), count, 64);
     }
 
     private record MapTagIndex(Map<String, Set<String>> byPath) implements TagIndex {

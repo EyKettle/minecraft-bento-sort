@@ -3,6 +3,7 @@ package io.github.eykettle.bentosort.plan;
 import io.github.eykettle.bentosort.family.FamilyId;
 import io.github.eykettle.bentosort.family.FamilyResolverChain;
 import io.github.eykettle.bentosort.family.ItemId;
+import io.github.eykettle.bentosort.family.StackKey;
 import io.github.eykettle.bentosort.family.TagIndex;
 import io.github.eykettle.bentosort.layout.ContainerShape;
 import io.github.eykettle.bentosort.layout.RegionLayout;
@@ -102,12 +103,12 @@ public final class LayoutPlanner {
         List<Resolved> resolved = new ArrayList<>(contents.size());
         for (ItemStackSpec item : contents) {
             FamilyId family = familyOf(item.item());
-            resolved.add(new Resolved(item, family, groupKeyAt(item.item(), family, level)));
+            resolved.add(new Resolved(item, family, groupKeyAt(item.stack(), family, level)));
         }
         resolved.sort(Comparator
                 .comparingInt((Resolved r) -> order.indexOf(r.family()))
                 .thenComparing(Resolved::group)
-                .thenComparing(r -> r.item().item().path()));
+                .thenComparing(r -> r.item().stack().toString()));
 
         Map<String, List<ItemStackSpec>> grouped = new LinkedHashMap<>();
         for (Resolved r : resolved) {
@@ -125,14 +126,13 @@ public final class LayoutPlanner {
                         "no resolver in the chain names a family for " + item));
     }
 
-    private String groupKeyAt(ItemId item, FamilyId family, CompressionLevel level) {
+    private String groupKeyAt(StackKey stack, FamilyId family, CompressionLevel level) {
         return switch (level) {
-            case SEPARATE -> item.toString();
+            case SEPARATE -> stack.toString();
             case FAMILY -> family.toString();
-            case TAG_GROUP -> tagGroupOf(item).orElse(family.toString());
+            case TAG_GROUP -> tagGroupOf(stack.item()).orElse(family.toString());
         };
     }
-
     private Optional<String> tagGroupOf(ItemId item) {
         Set<String> itemTags = tags.tagsOf(item);
         for (String prefix : groupTagPrefixes) {

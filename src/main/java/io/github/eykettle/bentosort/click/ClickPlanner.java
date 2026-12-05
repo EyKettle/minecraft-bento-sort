@@ -1,6 +1,6 @@
 package io.github.eykettle.bentosort.click;
 
-import io.github.eykettle.bentosort.family.ItemId;
+import io.github.eykettle.bentosort.family.StackKey;
 import io.github.eykettle.bentosort.plan.SlotTarget;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -27,13 +27,13 @@ import java.util.function.ToIntFunction;
  */
 public final class ClickPlanner {
 
-    private final ToIntFunction<ItemId> maxStackSizeOf;
+    private final ToIntFunction<StackKey> maxStackSizeOf;
 
     /**
      * @param maxStackSizeOf how many items one cell of this container holds of
      *                       an item, which decides how much a click can merge
      */
-    public ClickPlanner(ToIntFunction<ItemId> maxStackSizeOf) {
+    public ClickPlanner(ToIntFunction<StackKey> maxStackSizeOf) {
         this.maxStackSizeOf = maxStackSizeOf;
     }
 
@@ -99,7 +99,7 @@ public final class ClickPlanner {
      * while the rest of the container is put in order.
      */
     private Click putDown(CursorInventory walk, SlotTarget target) {
-        ItemId carried = walk.carriedItem();
+        StackKey carried = walk.carriedItem();
         int carriedCount = walk.carriedCount();
         int exact = -1;
         int merge = -1;
@@ -162,7 +162,7 @@ public final class ClickPlanner {
      * A cell holding this item with more of it than the target gives that cell,
      * which is where the shortfall elsewhere has to come from.
      */
-    private static int surplusSourceFor(CursorInventory walk, SlotTarget target, ItemId item,
+    private static int surplusSourceFor(CursorInventory walk, SlotTarget target, StackKey item,
             int excluded) {
         int best = -1;
         int bestSurplus = 0;
@@ -213,10 +213,10 @@ public final class ClickPlanner {
         return totals(current).equals(totals(target));
     }
 
-    private static Map<ItemId, Integer> totals(CursorInventory current) {
-        Map<ItemId, Integer> totals = new LinkedHashMap<>();
+    private static Map<StackKey, Integer> totals(CursorInventory current) {
+        Map<StackKey, Integer> totals = new LinkedHashMap<>();
         for (int cell = 0; cell < current.size(); cell++) {
-            ItemId item = current.itemAt(cell);
+            StackKey item = current.itemAt(cell);
             if (item != null) {
                 totals.merge(item, current.countAt(cell), Integer::sum);
             }
@@ -224,8 +224,8 @@ public final class ClickPlanner {
         return totals;
     }
 
-    private static Map<ItemId, Integer> totals(SlotTarget target) {
-        Map<ItemId, Integer> totals = new LinkedHashMap<>();
+    private static Map<StackKey, Integer> totals(SlotTarget target) {
+        Map<StackKey, Integer> totals = new LinkedHashMap<>();
         for (SlotTarget.SlotState state : target.cells()) {
             if (state.isOccupied()) {
                 totals.merge(state.item(), state.count(), Integer::sum);

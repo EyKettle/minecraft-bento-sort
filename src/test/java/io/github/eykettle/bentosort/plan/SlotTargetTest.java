@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.eykettle.bentosort.family.FamilyId;
 import io.github.eykettle.bentosort.family.ItemId;
+import io.github.eykettle.bentosort.family.StackKey;
 import io.github.eykettle.bentosort.layout.ContainerShape;
 import io.github.eykettle.bentosort.layout.RegionLayout;
 import java.util.List;
@@ -19,7 +20,7 @@ class SlotTargetTest {
     void stacksFillTheFirstRegionLeftToRight() {
         SlotTarget target = targetOf(List.of(group("iron", stack("iron_ingot", 192, 64))));
 
-        assertEquals(ItemId.parse("minecraft:iron_ingot"), target.itemAt(0).orElseThrow());
+        assertEquals(StackKey.parse("minecraft:iron_ingot"), target.itemAt(0).orElseThrow());
         assertEquals(64, target.at(0).count());
         assertEquals(64, target.at(1).count());
         assertEquals(64, target.at(2).count());
@@ -32,7 +33,7 @@ class SlotTargetTest {
 
         assertEquals(64, target.at(2).count());
         assertFalse(target.at(3).isOccupied());
-        assertEquals(ItemId.parse("minecraft:iron_ingot"), target.itemAt(9).orElseThrow());
+        assertEquals(StackKey.parse("minecraft:iron_ingot"), target.itemAt(9).orElseThrow());
         assertEquals(64, target.at(9).count());
         assertEquals(4, target.at(10).count());
     }
@@ -73,9 +74,9 @@ class SlotTargetTest {
 
         assertEquals(java.util.Set.of("iron_block", "iron_ingot", "iron_nugget"),
                 java.util.Set.of(
-                        target.itemAt(0).orElseThrow().path(),
-                        target.itemAt(1).orElseThrow().path(),
-                        target.itemAt(2).orElseThrow().path()));
+                        target.itemAt(0).orElseThrow().item().path(),
+                        target.itemAt(1).orElseThrow().item().path(),
+                        target.itemAt(2).orElseThrow().item().path()));
         assertEquals(3, target.occupiedCellCount());
         assertFalse(target.at(9).isOccupied());
     }
@@ -88,9 +89,9 @@ class SlotTargetTest {
                 group("c", stack("c_item", 64, 64)),
                 group("d", stack("d_item", 64, 64))));
 
-        assertEquals("c_item", target.itemAt(18).orElseThrow().path());
-        assertEquals("d_item", target.itemAt(3).orElseThrow().path());
-        assertEquals("d_item", target.at(3, 0).item().path());
+        assertEquals("c_item", target.itemAt(18).orElseThrow().item().path());
+        assertEquals("d_item", target.itemAt(3).orElseThrow().item().path());
+        assertEquals("d_item", target.at(3, 0).item().item().path());
     }
 
     @Test
@@ -100,8 +101,8 @@ class SlotTargetTest {
                 group("a", stack("a_item", 64, 64)),
                 group("b", stack("b_item", 64, 64)))));
 
-        assertEquals("a_item", target.itemAt(0).orElseThrow().path());
-        assertEquals("b_item", target.itemAt(1).orElseThrow().path());
+        assertEquals("a_item", target.itemAt(0).orElseThrow().item().path());
+        assertEquals("b_item", target.itemAt(1).orElseThrow().item().path());
     }
 
     @Test
@@ -131,6 +132,6 @@ class SlotTargetTest {
     }
 
     private static ItemStackSpec stack(String path, int count, int maxStackSize) {
-        return new ItemStackSpec(ItemId.parse("minecraft:" + path), count, maxStackSize);
+        return ItemStackSpec.of(ItemId.parse("minecraft:" + path), count, maxStackSize);
     }
 }

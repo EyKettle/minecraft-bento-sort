@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.eykettle.bentosort.family.ItemId;
+import io.github.eykettle.bentosort.family.StackKey;
 import io.github.eykettle.bentosort.plan.SlotTarget;
 import java.util.ArrayList;
 import java.util.List;
@@ -14,13 +15,13 @@ import org.junit.jupiter.api.Test;
 
 class ClickPlannerTest {
 
-    private static final ItemId IRON = ItemId.parse("minecraft:iron_ingot");
-    private static final ItemId GOLD = ItemId.parse("minecraft:gold_ingot");
-    private static final ItemId COAL = ItemId.parse("minecraft:coal");
+    private static final StackKey IRON = StackKey.parse("minecraft:iron_ingot");
+    private static final StackKey GOLD = StackKey.parse("minecraft:gold_ingot");
+    private static final StackKey COAL = StackKey.parse("minecraft:coal");
 
-    private static final ToIntFunction<ItemId> SIXTY_FOUR = item -> 64;
+    private static final ToIntFunction<StackKey> SIXTY_FOUR = item -> 64;
 
-    private static SlotTarget.SlotState filled(ItemId item, int count) {
+    private static SlotTarget.SlotState filled(StackKey item, int count) {
         return new SlotTarget.SlotState(item, count);
     }
 

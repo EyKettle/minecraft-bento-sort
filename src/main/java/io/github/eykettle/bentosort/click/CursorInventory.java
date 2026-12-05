@@ -1,6 +1,6 @@
 package io.github.eykettle.bentosort.click;
 
-import io.github.eykettle.bentosort.family.ItemId;
+import io.github.eykettle.bentosort.family.StackKey;
 import io.github.eykettle.bentosort.plan.SlotTarget;
 import java.util.ArrayList;
 import java.util.List;
@@ -22,21 +22,21 @@ import java.util.function.ToIntFunction;
  */
 public final class CursorInventory {
 
-    private final ItemId[] items;
+    private final StackKey[] items;
     private final int[] counts;
-    private final ToIntFunction<ItemId> maxStackSizeOf;
-    private ItemId carriedItem;
+    private final ToIntFunction<StackKey> maxStackSizeOf;
+    private StackKey carriedItem;
     private int carriedCount;
 
-    private CursorInventory(int cellCount, ToIntFunction<ItemId> maxStackSizeOf) {
-        this.items = new ItemId[cellCount];
+    private CursorInventory(int cellCount, ToIntFunction<StackKey> maxStackSizeOf) {
+        this.items = new StackKey[cellCount];
         this.counts = new int[cellCount];
         this.maxStackSizeOf = maxStackSizeOf;
     }
 
     /** A model of a container holding the given cells, with an empty cursor. */
     public static CursorInventory holding(List<SlotTarget.SlotState> cells,
-            ToIntFunction<ItemId> maxStackSizeOf) {
+            ToIntFunction<StackKey> maxStackSizeOf) {
         CursorInventory inventory = new CursorInventory(cells.size(), maxStackSizeOf);
         for (int cell = 0; cell < cells.size(); cell++) {
             SlotTarget.SlotState state = cells.get(cell);
@@ -50,7 +50,7 @@ public final class CursorInventory {
         return items.length;
     }
 
-    public ItemId itemAt(int cell) {
+    public StackKey itemAt(int cell) {
         return items[cell];
     }
 
@@ -73,7 +73,7 @@ public final class CursorInventory {
         return List.copyOf(snapshot);
     }
 
-    public ItemId carriedItem() {
+    public StackKey carriedItem() {
         return carriedItem;
     }
 
@@ -160,7 +160,7 @@ public final class CursorInventory {
     }
 
     private void swapWithCell(int cell) {
-        ItemId cellItem = items[cell];
+        StackKey cellItem = items[cell];
         int cellCount = counts[cell];
         items[cell] = carriedItem;
         counts[cell] = carriedCount;

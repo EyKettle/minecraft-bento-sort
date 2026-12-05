@@ -1,6 +1,6 @@
 package io.github.eykettle.bentosort.plan;
 
-import io.github.eykettle.bentosort.family.ItemId;
+import io.github.eykettle.bentosort.family.StackKey;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -43,7 +43,7 @@ public final class SlotTarget {
             List<Integer> indices = content.filledCellIndices();
             for (int i = 0; i < fills.size(); i++) {
                 CellFill fill = fills.get(i);
-                cells.set(indices.get(i), new SlotState(fill.item().item(), fill.count()));
+                cells.set(indices.get(i), new SlotState(fill.item().stack(), fill.count()));
             }
         }
         return new SlotTarget(width, height, cells);
@@ -87,7 +87,7 @@ public final class SlotTarget {
         return cells.get(index);
     }
 
-    public Optional<ItemId> itemAt(int index) {
+    public Optional<StackKey> itemAt(int index) {
         return Optional.ofNullable(cells.get(index).item());
     }
 
@@ -97,7 +97,7 @@ public final class SlotTarget {
     }
 
     /** One cell's contents; an empty cell is air. */
-    public record SlotState(ItemId item, int count) {
+    public record SlotState(StackKey item, int count) {
 
         public static final SlotState EMPTY = new SlotState(null, 0);
 

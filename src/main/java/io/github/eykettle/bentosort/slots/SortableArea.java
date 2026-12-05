@@ -1,10 +1,8 @@
 package io.github.eykettle.bentosort.slots;
 
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 
 /**
  * Chooses which slots of an open menu a sort may rearrange.
@@ -38,18 +36,13 @@ public final class SortableArea {
     /**
      * The area a sort may touch in this menu.
      *
-     * @param slots      every slot of the menu, in menu order
-     * @param hovered    the slot under the pointer, or a negative index for none
-     * @param playerSlots the slots holding the player's own inventory, hotbar
-     *                    included; these are what makes a container "not the
-     *                    player's"
+     * @param slots           every slot of the menu, in menu order
+     * @param hovered         the slot under the pointer, or a negative index for none
+     * @param playerContainer the container holding the player's own inventory; a
+     *                        negative number when the menu has none
      */
     public static Optional<SortableArea> of(List<OwnedSlot> slots, int hovered,
-            List<OwnedSlot> playerSlots) {
-        Set<Integer> playerContainers = new LinkedHashSet<>();
-        for (OwnedSlot slot : playerSlots) {
-            playerContainers.add(slot.containerId());
-        }
+            int playerContainer) {
         int chosen = -1;
         for (OwnedSlot slot : slots) {
             if (slot.menuIndex() == hovered) {
@@ -58,7 +51,7 @@ public final class SortableArea {
         }
         if (chosen < 0) {
             for (OwnedSlot slot : slots) {
-                if (!playerContainers.contains(slot.containerId())) {
+                if (slot.containerId() != playerContainer) {
                     chosen = slot.containerId();
                     break;
                 }

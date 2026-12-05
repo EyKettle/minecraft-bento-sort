@@ -34,20 +34,10 @@ class SortableAreaTest {
         return slots;
     }
 
-    private static List<OwnedSlot> playerSlots(List<OwnedSlot> all) {
-        List<OwnedSlot> player = new ArrayList<>();
-        for (OwnedSlot slot : all) {
-            if (slot.containerId() == PLAYER) {
-                player.add(slot);
-            }
-        }
-        return player;
-    }
-
     @Test
     void withoutAPointerTheChestIsChosen() {
         List<OwnedSlot> all = chestAndPlayer();
-        Optional<SortableArea> area = SortableArea.of(all, -1, playerSlots(all));
+        Optional<SortableArea> area = SortableArea.of(all, -1, PLAYER);
         assertTrue(area.isPresent());
         assertEquals(9, area.get().grid().width());
         assertEquals(3, area.get().grid().height());
@@ -57,7 +47,7 @@ class SortableAreaTest {
     void thePointerChoosesTheContainerItIsOver() {
         List<OwnedSlot> all = chestAndPlayer();
         int overPlayer = all.get(30).menuIndex();
-        Optional<SortableArea> area = SortableArea.of(all, overPlayer, playerSlots(all));
+        Optional<SortableArea> area = SortableArea.of(all, overPlayer, PLAYER);
         assertTrue(area.isPresent());
         assertEquals(9, area.get().grid().width());
         assertEquals(3, area.get().grid().height());
@@ -68,7 +58,7 @@ class SortableAreaTest {
     void theHotbarIsNeverPartOfTheArea() {
         List<OwnedSlot> all = chestAndPlayer();
         int overHotbar = all.get(all.size() - 1).menuIndex();
-        Optional<SortableArea> area = SortableArea.of(all, overHotbar, playerSlots(all));
+        Optional<SortableArea> area = SortableArea.of(all, overHotbar, PLAYER);
         assertTrue(area.isPresent());
         assertEquals(27, area.get().slots().size());
         for (OwnedSlot slot : area.get().slots()) {
@@ -80,7 +70,7 @@ class SortableAreaTest {
     void aSlotThatRefusesEveryItemIsLeftOut() {
         List<OwnedSlot> all = chestAndPlayer();
         all.set(4, new OwnedSlot(4, 8 + 4 * 18, 18, CHEST, false, false));
-        Optional<SortableArea> area = SortableArea.of(all, -1, playerSlots(all));
+        Optional<SortableArea> area = SortableArea.of(all, -1, PLAYER);
         assertTrue(area.isEmpty(), "a chest with a taken slot is not a full rectangle");
     }
 
@@ -90,11 +80,7 @@ class SortableAreaTest {
         slots.add(new OwnedSlot(0, 8, 18, CHEST, true, false));
         slots.add(new OwnedSlot(1, 26, 18, CHEST, true, false));
         slots.add(new OwnedSlot(2, 17, 36, CHEST, true, false));
-        List<OwnedSlot> player = new ArrayList<>();
-        for (int column = 0; column < 9; column++) {
-            player.add(new OwnedSlot(3 + column, 8 + column * 18, 84, PLAYER, true, true));
-        }
-        assertTrue(SortableArea.of(slots, -1, player).isEmpty());
+        assertTrue(SortableArea.of(slots, -1, PLAYER).isEmpty());
     }
 
     @Test
@@ -103,11 +89,7 @@ class SortableAreaTest {
         for (int row = 0; row < 3; row++) {
             slots.add(new OwnedSlot(row, 56, 17 + row * 18, CHEST, true, false));
         }
-        List<OwnedSlot> player = new ArrayList<>();
-        for (int column = 0; column < 9; column++) {
-            player.add(new OwnedSlot(3 + column, 8 + column * 18, 84, PLAYER, true, true));
-        }
-        Optional<SortableArea> area = SortableArea.of(slots, -1, player);
+        Optional<SortableArea> area = SortableArea.of(slots, -1, PLAYER);
         assertTrue(area.isPresent());
         assertEquals(1, area.get().grid().width());
         assertEquals(3, area.get().grid().height());
@@ -115,7 +97,12 @@ class SortableAreaTest {
 
     @Test
     void aMenuOfNothingButThePlayerHasNothingToSort() {
-        List<OwnedSlot> all = playerSlots(chestAndPlayer());
-        assertTrue(SortableArea.of(all, -1, all).isEmpty());
+        List<OwnedSlot> all = new ArrayList<>();
+        for (OwnedSlot slot : chestAndPlayer()) {
+            if (slot.containerId() == PLAYER) {
+                all.add(slot);
+            }
+        }
+        assertTrue(SortableArea.of(all, -1, PLAYER).isEmpty());
     }
 }

@@ -160,4 +160,20 @@ public final class RegionLayout {
     public Region region(int ordinal) {
         return regions.get(ordinal);
     }
+
+    /**
+     * The region a grid cell belongs to.
+     *
+     * <p>Every cell belongs to exactly one region, and the answer follows the same
+     * cut the layout was made with, so a caller that starts from a cell the player
+     * pointed at lands on the strip that cell is drawn in.
+     */
+    public Optional<Region> regionContaining(int cellIndex) {
+        for (Region region : regions) {
+            if (region.cellIndices().contains(cellIndex)) {
+                return Optional.of(region);
+            }
+        }
+        return Optional.empty();
+    }
 }

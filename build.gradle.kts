@@ -1,5 +1,6 @@
 plugins {
     id("net.fabricmc.fabric-loom") version "1.19.7"
+    id("com.modrinth.minotaur") version "2.10.0"
     `java-library`
 }
 
@@ -144,4 +145,46 @@ tasks.register("releaseNotes") {
         note.parentFile.mkdirs()
         note.writeText(changelogFor(tagged) + "\n")
     }
+}
+
+/**
+ * The stability level Modrinth shows for this version. A release candidate is beta:
+ * Modrinth has no level for it, and calling it a release would hide that it is not final.
+ */
+fun modrinthVersionType(released: String): String = when {
+    released.contains("-alpha") -> "alpha"
+    released.contains("-beta") || released.contains("-rc") -> "beta"
+    else -> "release"
+}
+
+// The token comes from MODRINTH_TOKEN, which Minotaur reads by convention; naming it
+// here would write it into anything that echoes the build script.
+modrinth {
+    projectId.set("iJTD58tC")
+
+    // Not the project version: Minecraft 26.3 is a field of its own on Modrinth, so
+    // repeating it in the number would read as part of the mod's version.
+    versionNumber.set(modVersion)
+
+    // No remapJar exists here to copy the README's advice from. 26.3 ships
+    // unobfuscated, so Loom registers none and this jar is already the mod.
+    uploadFile.set(tasks.jar)
+
+    gameVersions.set(listOf(minecraftVersion))
+    loaders.set(listOf("fabric"))
+
+    environment.set("client_only")
+    versionType.set(modrinthVersionType(modVersion))
+
+    changelog.set(providers.provider { changelogFor(modVersion) })
+
+    // Neither settings screen needs to exist for the mod to sort, so a player
+    // without them is missing a screen, not a mod.
+    required.project("fabric-api")
+    optional.project("cloth-config")
+    optional.project("modmenu")
+
+    // Prints the payload instead of uploading it, for checking the metadata
+    // without spending a version number.
+    debugMode.set(providers.gradleProperty("modrinthDebug").isPresent)
 }

@@ -67,3 +67,11 @@ jobs:
           fail_on_unmatched_files: true
           draft: false
           prerelease: ${{ contains(github.ref_name, '-alpha') || contains(github.ref_name, '-beta') || contains(github.ref_name, '-rc') }}
+
+      # The same jar and the same note the GitHub release carries, in the other place
+      # a player looks for a mod. Last, so a Modrinth outage cannot stop a release
+      # GitHub has already published.
+      - name: Publish to Modrinth
+        env:
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+        run: ./gradlew modrinth --no-daemon

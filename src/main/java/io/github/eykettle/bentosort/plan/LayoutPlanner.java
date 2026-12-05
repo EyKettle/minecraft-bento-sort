@@ -1,0 +1,149 @@
+package io.github.eykettle.bentosort.plan;
+
+import io.github.eykettle.bentosort.family.FamilyId;
+import io.github.eykettle.bentosort.family.FamilyResolverChain;
+import io.github.eykettle.bentosort.family.ItemId;
+import io.github.eykettle.bentosort.family.TagIndex;
+import io.github.eykettle.bentosort.layout.ContainerShape;
+import io.github.eykettle.bentosort.layout.RegionLayout;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+
+/**
+ * Turns a container's contents into a layout, compressing only when it must.
+ *
+ * <p>Contents are first grouped at {@link CompressionLevel#SEPARATE}, where each
+ * item type holds its own region. If that does not fit, every group is regrouped
+ * together at the next level and the container is laid out again; the first level
+ * that fits is the layout. Nothing is folded while the container has room, and no
+ * level folds only part of the container, so a player who reads one box correctly
+ * reads the next box the same way.
+ *
+ * <p>Order inside and across groups follows the family order, so two containers
+ * holding the same items lay out identically and a player's memory of one
+ * transfers to the other.
+ */
+public final class LayoutPlanner {
+
+    /** The tag prefixes whose tag a group belongs to at {@link CompressionLevel#TAG_GROUP}. */
+    private final List<String> groupTagPrefixes;
+
+    private final ContainerShape shape;
+    private final FamilyResolverChain families;
+    private final FamilyOrder order;
+    private final TagIndex tags;
+
+    public LayoutPlanner(ContainerShape shape, FamilyResolverChain families, FamilyOrder order,
+            TagIndex tags, List<String> groupTagPrefixes) {
+        this.shape = shape;
+        this.families = families;
+        this.order = order;
+        this.tags = tags;
+        this.groupTagPrefixes = List.copyOf(groupTagPrefixes);
+    }
+
+    /**
+     * The level the layout was produced at, with the layout itself.
+     *
+     * <p>A {@code null} level means even the tightest level left groups without
+     * regions: the container cannot hold what was given to it, and the caller has
+     * to let the player move something out.
+     */
+    public record Result(CompressionLevel level, Placement placement) {
+
+        public boolean overflowed() {
+            return level == null;
+        }
+    }
+
+    /**
+     * Lays out {@code contents}, stepping up a compression level each time the
+     * previous one left groups without room.
+     */
+    public Result arrange(List<ItemStackSpec> contents) {
+        RegionLayout layout = RegionLayout.of(shape);
+        CompressionLevel level = CompressionLevel.SEPARATE;
+        while (true) {
+            Placement attempt = Placement.place(layout, group(contents, level));
+            if (attempt.fits()) {
+                return new Result(level, attempt);
+            }
+            if (level.isLast()) {
+                return new Result(null, attempt);
+            }
+            level = level.next();
+        }
+    }
+
+    /** The laid-out container, or empty when no compression level made it fit. */
+    public Optional<SlotTarget> target(List<ItemStackSpec> contents) {
+        Result result = arrange(contents);
+        return result.overflowed()
+                ? Optional.empty()
+                : Optional.of(SlotTarget.from(result.placement()));
+    }
+
+    /**
+     * Groups the contents at one compression level, in family order.
+     *
+     * <p>At {@link CompressionLevel#SEPARATE} each item type is its own group. At
+     * {@link CompressionLevel#FAMILY} the groups are families. At
+     * {@link CompressionLevel#TAG_GROUP} an item joins the group of the first
+     * configured tag prefix it carries, and an item carrying none falls back to its
+     * family, so the level never degrades the grouping of an item the tags do not
+     * cover.
+     */
+    public List<StackGroup> group(List<ItemStackSpec> contents, CompressionLevel level) {
+        List<Resolved> resolved = new ArrayList<>(contents.size());
+        for (ItemStackSpec item : contents) {
+            FamilyId family = familyOf(item.item());
+            resolved.add(new Resolved(item, family, groupKeyAt(item.item(), family, level)));
+        }
+        resolved.sort(Comparator
+                .comparingInt((Resolved r) -> order.indexOf(r.family()))
+                .thenComparing(Resolved::group)
+                .thenComparing(r -> r.item().item().path()));
+
+        Map<String, List<ItemStackSpec>> grouped = new LinkedHashMap<>();
+        for (Resolved r : resolved) {
+            grouped.computeIfAbsent(r.group(), key -> new ArrayList<>()).add(r.item());
+        }
+        List<StackGroup> groups = new ArrayList<>(grouped.size());
+        grouped.forEach((key, items) -> groups.add(
+                new StackGroup(key, familyOf(items.getFirst().item()), items)));
+        return List.copyOf(groups);
+    }
+
+    private FamilyId familyOf(ItemId item) {
+        return families.resolve(item)
+                .orElseThrow(() -> new IllegalStateException(
+                        "no resolver in the chain names a family for " + item));
+    }
+
+    private String groupKeyAt(ItemId item, FamilyId family, CompressionLevel level) {
+        return switch (level) {
+            case SEPARATE -> item.toString();
+            case FAMILY -> family.toString();
+            case TAG_GROUP -> tagGroupOf(item).orElse(family.toString());
+        };
+    }
+
+    private Optional<String> tagGroupOf(ItemId item) {
+        Set<String> itemTags = tags.tagsOf(item);
+        for (String prefix : groupTagPrefixes) {
+            for (String tag : itemTags) {
+                if (tag.startsWith(prefix) && tag.length() > prefix.length()) {
+                    return Optional.of(tag.substring(prefix.length()));
+                }
+            }
+        }
+        return Optional.empty();
+    }
+
+    private record Resolved(ItemStackSpec item, FamilyId family, String group) {}
+}

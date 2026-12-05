@@ -50,6 +50,19 @@ public final class CursorInventory {
         return items.length;
     }
 
+    /**
+     * A copy of this container and its cursor, for trying a click without
+     * committing it.
+     */
+    CursorInventory copy() {
+        CursorInventory copy = new CursorInventory(items.length, maxStackSizeOf);
+        System.arraycopy(items, 0, copy.items, 0, items.length);
+        System.arraycopy(counts, 0, copy.counts, 0, counts.length);
+        copy.carriedItem = carriedItem;
+        copy.carriedCount = carriedCount;
+        return copy;
+    }
+
     public StackKey itemAt(int cell) {
         return items[cell];
     }
@@ -82,6 +95,13 @@ public final class CursorInventory {
     }
 
     /** Applies one planned click under the same rules the game applies. */
+    /** Applies clicks in the order a plan states them. */
+    public void applyAll(List<Click> clicks) {
+        for (Click click : clicks) {
+            apply(click);
+        }
+    }
+
     public void apply(Click click) {
         if (click.button() == ClickButton.LEFT) {
             leftClick(click.cell());

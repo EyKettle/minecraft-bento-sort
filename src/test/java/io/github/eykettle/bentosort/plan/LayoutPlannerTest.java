@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
+import io.github.eykettle.bentosort.layout.RegionWidthPolicy;
 
 class LayoutPlannerTest {
 
@@ -144,7 +145,7 @@ class LayoutPlannerTest {
         LayoutPlanner planner = new LayoutPlanner(
                 new ContainerShape(9, 3),
                 FamilyResolverChain.defaultOrder(TAGS, TAG_PREFIXES, List.of()),
-                goldFirst, TAGS, TAG_PREFIXES);
+                goldFirst, TAGS, TAG_PREFIXES, RegionWidthPolicy.GREEDY);
 
         SlotTarget target = planner.target(List.of(
                 stack("iron_ingot", 64), stack("gold_ingot", 64))).orElseThrow();
@@ -158,7 +159,7 @@ class LayoutPlannerTest {
         LayoutPlanner planner = new LayoutPlanner(
                 new ContainerShape(9, 3),
                 FamilyResolverChain.defaultOrder(TAGS, TAG_PREFIXES, List.of()),
-                goldFirst, TAGS, TAG_PREFIXES);
+                goldFirst, TAGS, TAG_PREFIXES, RegionWidthPolicy.GREEDY);
 
         SlotTarget target = planner.target(List.of(
                 stack("zinc_ingot", 64), stack("gold_ingot", 64))).orElseThrow();
@@ -172,7 +173,7 @@ class LayoutPlannerTest {
         FamilyResolverChain chain = FamilyResolverChain.defaultOrder(TAGS, TAG_PREFIXES, List.of(
                 new FamilyMembership(ItemId.parse("minecraft:redstone"), FamilyId.of("redstone"))));
         LayoutPlanner planner = new LayoutPlanner(new ContainerShape(9, 3), chain,
-                FamilyOrder.empty(), TAGS, TAG_PREFIXES);
+                FamilyOrder.empty(), TAGS, TAG_PREFIXES, RegionWidthPolicy.GREEDY);
 
         SlotTarget target = planner.target(List.of(stack("redstone", 64))).orElseThrow();
 
@@ -219,7 +220,7 @@ class LayoutPlannerTest {
     private static LayoutPlanner planner(ContainerShape shape) {
         return new LayoutPlanner(shape,
                 FamilyResolverChain.defaultOrder(TAGS, TAG_PREFIXES, List.of()),
-                FamilyOrder.empty(), TAGS, TAG_PREFIXES);
+                FamilyOrder.empty(), TAGS, TAG_PREFIXES, RegionWidthPolicy.GREEDY);
     }
 
     private static ItemStackSpec stack(String path, int count) {
@@ -249,7 +250,7 @@ class LayoutPlannerTest {
         };
         FamilyResolverChain empty = new FamilyResolverChain(List.of(declining));
         LayoutPlanner planner = new LayoutPlanner(new ContainerShape(9, 3), empty,
-                FamilyOrder.empty(), TAGS, TAG_PREFIXES);
+                FamilyOrder.empty(), TAGS, TAG_PREFIXES, RegionWidthPolicy.GREEDY);
 
         org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
                 () -> planner.arrange(List.of(stack("iron_ingot", 64))));

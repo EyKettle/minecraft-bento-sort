@@ -115,7 +115,7 @@ class SortRunTest {
                     ? new SlotTarget.SlotState(stack(index == 0 ? "dirt" : "coal"), 64)
                     : SlotTarget.SlotState.EMPTY);
         }
-        Optional<Region> strip = SortRun.stripAt(chest(), 0);
+        Optional<Region> strip = SortRun.stripAt(chest(), 0, LayoutSettings.defaults());
         assertTrue(strip.isPresent());
         List<Integer> stripCells = strip.get().cellIndices();
 

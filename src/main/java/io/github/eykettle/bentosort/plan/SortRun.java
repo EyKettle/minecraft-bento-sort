@@ -90,7 +90,7 @@ public final class SortRun {
                     SortDecision.wholeContainer(cells, area.grid().shape(), settings, maxStackSizeOf);
             return carryOut(decision, Optional.empty(), containerId);
         }
-        Optional<Region> strip = stripAt(area, hoveredCell);
+        Optional<Region> strip = stripAt(area, hoveredCell, settings);
         if (strip.isEmpty()) {
             return stopped("bento-sort.notice.no-strip");
         }
@@ -139,12 +139,20 @@ public final class SortRun {
         return new Outcome.Notice(new SortMessages.Message("bento-sort.notice.cancelled"));
     }
 
-    /** The strip a cell of the area sits in. */
-    public static Optional<Region> stripAt(SortableArea area, int cell) {
+    /**
+     * The strip a cell of the area sits in.
+     *
+     * <p>The strip is read from the layout the settings cut, not from the default
+     * cut. With a one-cell leftover column the two disagree about which cells form
+     * a strip, and sorting a strip the player did not point at is worse than saying
+     * nothing.
+     */
+    public static Optional<Region> stripAt(SortableArea area, int cell,
+            LayoutSettings settings) {
         if (cell < 0) {
             return Optional.empty();
         }
-        return RegionLayout.of(area.grid().shape()).regionContaining(cell);
+        return settings.layoutOf(area.grid().shape()).regionContaining(cell);
     }
 
     private static Start stopped(String key) {

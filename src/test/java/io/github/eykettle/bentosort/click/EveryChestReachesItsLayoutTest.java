@@ -20,6 +20,7 @@ import java.util.Random;
 import java.util.Set;
 import java.util.function.ToIntFunction;
 import org.junit.jupiter.api.Test;
+import io.github.eykettle.bentosort.layout.RegionWidthPolicy;
 
 /**
  * Every chest worth sorting gets a plan, and every plan lands.
@@ -120,7 +121,7 @@ class EveryChestReachesItsLayoutTest {
         }
         return new LayoutSettings(
                 FamilyResolverChain.defaultOrder(item -> Set.of(), List.of(), table),
-                FamilyOrder.empty(), item -> Set.of(), List.of());
+                FamilyOrder.empty(), item -> Set.of(), List.of(), RegionWidthPolicy.GREEDY);
     }
 
     private static String describe(List<SlotTarget.SlotState> cells) {

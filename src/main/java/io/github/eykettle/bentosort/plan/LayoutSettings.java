@@ -5,6 +5,7 @@ import io.github.eykettle.bentosort.family.TagIndex;
 import io.github.eykettle.bentosort.layout.ContainerShape;
 import io.github.eykettle.bentosort.layout.RegionLayout;
 import io.github.eykettle.bentosort.layout.RegionLayout;
+import io.github.eykettle.bentosort.layout.RegionWidthPolicy;
 import java.util.List;
 import java.util.Set;
 
@@ -13,18 +14,21 @@ import java.util.Set;
  * rather than from the container being sorted.
  *
  * <p>Grouped into one value so a caller hands over one thing: which chain names a
- * family, which order families sit in, which tags are known, and which tag
- * prefixes may form a group. A container shape is not part of it, because the
- * same settings lay out a chest and a hopper the moment a shape arrives.
+ * family, which order families sit in, which tags are known, which tag prefixes
+ * may form a group, and how the container's width is cut. A container shape is not
+ * part of it, because the same settings lay out a chest and a hopper the moment a
+ * shape arrives.
  */
 public record LayoutSettings(
         FamilyResolverChain families,
         FamilyOrder order,
         TagIndex tags,
-        List<String> groupTagPrefixes) {
+        List<String> groupTagPrefixes,
+        RegionWidthPolicy widthPolicy) {
 
     public LayoutSettings {
-        if (families == null || order == null || tags == null || groupTagPrefixes == null) {
+        if (families == null || order == null || tags == null || groupTagPrefixes == null
+                || widthPolicy == null) {
             throw new IllegalArgumentException("no part of the settings may be null");
         }
         groupTagPrefixes = List.copyOf(groupTagPrefixes);
@@ -33,14 +37,20 @@ public record LayoutSettings(
     /** Settings that name every item's family by its registry name and nothing else. */
     public static LayoutSettings defaults() {
         return new LayoutSettings(
-                FamilyResolverChain.defaultOrder(item -> java.util.Set.of(), List.of(), List.of()),
+                FamilyResolverChain.defaultOrder(item -> Set.of(), List.of(), List.of()),
                 FamilyOrder.empty(),
-                item -> java.util.Set.of(),
-                List.of());
+                item -> Set.of(),
+                List.of(),
+                RegionWidthPolicy.GREEDY);
     }
 
     /** A planner for a container of this shape. */
     public LayoutPlanner plannerFor(ContainerShape shape) {
-        return new LayoutPlanner(shape, families, order, tags, groupTagPrefixes);
+        return new LayoutPlanner(shape, families, order, tags, groupTagPrefixes, widthPolicy);
+    }
+
+    /** The regions of a container of this shape, cut the way these settings cut them. */
+    public RegionLayout layoutOf(ContainerShape shape) {
+        return RegionLayout.of(shape, widthPolicy);
     }
 }

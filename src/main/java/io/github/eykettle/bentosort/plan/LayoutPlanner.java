@@ -7,6 +7,7 @@ import io.github.eykettle.bentosort.family.StackKey;
 import io.github.eykettle.bentosort.family.TagIndex;
 import io.github.eykettle.bentosort.layout.ContainerShape;
 import io.github.eykettle.bentosort.layout.RegionLayout;
+import io.github.eykettle.bentosort.layout.RegionWidthPolicy;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -38,14 +39,21 @@ public final class LayoutPlanner {
     private final FamilyResolverChain families;
     private final FamilyOrder order;
     private final TagIndex tags;
+    private final RegionWidthPolicy widthPolicy;
 
     public LayoutPlanner(ContainerShape shape, FamilyResolverChain families, FamilyOrder order,
-            TagIndex tags, List<String> groupTagPrefixes) {
+            TagIndex tags, List<String> groupTagPrefixes, RegionWidthPolicy widthPolicy) {
         this.shape = shape;
         this.families = families;
         this.order = order;
         this.tags = tags;
         this.groupTagPrefixes = List.copyOf(groupTagPrefixes);
+        this.widthPolicy = widthPolicy;
+    }
+
+    /** The width cut this planner lays containers out with. */
+    public RegionWidthPolicy widthPolicy() {
+        return widthPolicy;
     }
 
     /**
@@ -67,7 +75,7 @@ public final class LayoutPlanner {
      * previous one left groups without room.
      */
     public Result arrange(List<ItemStackSpec> contents) {
-        RegionLayout layout = RegionLayout.of(shape);
+        RegionLayout layout = RegionLayout.of(shape, widthPolicy);
         CompressionLevel level = CompressionLevel.SEPARATE;
         while (true) {
             Placement attempt = Placement.place(layout, group(contents, level));

@@ -71,7 +71,7 @@ public sealed interface SortDecision {
         List<ItemStackSpec> contents = ContainerContents.of(cells, maxStackSizeOf);
         LayoutPlanner planner = settings.plannerFor(shape);
         LayoutPlanner.Result result = planner.arrange(contents);
-        int available = RegionLayout.of(shape).regionCount();
+        int available = settings.layoutOf(shape).regionCount();
         if (result.overflowed()) {
             return new DoesNotFit(result.placement().regionsNeeded(), available);
         }

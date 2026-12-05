@@ -24,6 +24,7 @@ import java.util.Random;
 import java.util.function.ToIntFunction;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import io.github.eykettle.bentosort.layout.RegionWidthPolicy;
 
 /**
  * Checks the three layers against each other: a real chest, a real layout, and
@@ -55,7 +56,8 @@ class SortRoundTripTest {
                 new FamilyResolverChain(chain),
                 FamilyOrder.empty(),
                 (TagIndex) item -> java.util.Set.of(),
-                List.of());
+                List.of(),
+                RegionWidthPolicy.GREEDY);
     }
 
     /** A chest's cells holding the given stacks, in arbitrary cells. */

@@ -6,6 +6,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonSyntaxException;
+import io.github.eykettle.bentosort.click.ClickPace;
 import io.github.eykettle.bentosort.family.FamilyId;
 import io.github.eykettle.bentosort.family.FamilyMembership;
 import io.github.eykettle.bentosort.family.FamilyResolver;
@@ -40,6 +41,7 @@ import java.util.Set;
  */
 public record LayoutConfig(
         RegionWidthPolicy widthPolicy,
+        ClickPace pace,
         boolean resolveByTag,
         boolean resolveByTable,
         boolean resolveByName,
@@ -47,6 +49,7 @@ public record LayoutConfig(
         List<FamilyEntry> families) {
 
     private static final String KEY_WIDTH_POLICY = "widthPolicy";
+    private static final String KEY_PACE = "pace";
     private static final String KEY_RESOLVERS = "resolvers";
     private static final String KEY_TAG_PREFIXES = "tagPrefixes";
     private static final String KEY_FAMILIES = "families";
@@ -65,13 +68,18 @@ public record LayoutConfig(
         if (widthPolicy == null) {
             throw new IllegalArgumentException("widthPolicy may not be null");
         }
+        if (pace == null) {
+            throw new IllegalArgumentException("pace may not be null");
+        }
         tagPrefixes = List.copyOf(tagPrefixes);
         families = List.copyOf(families);
     }
 
     /** The configuration a fresh install reads: names by registry name, greedy width. */
     public static LayoutConfig defaults() {
-        return new LayoutConfig(RegionWidthPolicy.GREEDY, false, false, true, List.of(), List.of());
+        return new LayoutConfig(
+                RegionWidthPolicy.GREEDY, ClickPace.INSTANT, false, false, true,
+                List.of(), List.of());
     }
 
     /**
@@ -150,6 +158,7 @@ public record LayoutConfig(
 
         LayoutConfig fallback = defaults();
         RegionWidthPolicy widthPolicy = readWidthPolicy(root, fallback.widthPolicy(), problems);
+        ClickPace pace = readPace(root, fallback.pace(), problems);
 
         boolean byTag = fallback.resolveByTag();
         boolean byTable = fallback.resolveByTable();
@@ -186,7 +195,7 @@ public record LayoutConfig(
                 : fallback.families();
 
         return new Parsed(
-                new LayoutConfig(widthPolicy, byTag, byTable, byName, tagPrefixes, families),
+                new LayoutConfig(widthPolicy, pace, byTag, byTable, byName, tagPrefixes, families),
                 problems);
     }
 
@@ -207,6 +216,25 @@ public record LayoutConfig(
             }
         }
         problems.add("unknown width policy \"" + value.getAsString() + "\", keeping " + fallback);
+        return fallback;
+    }
+
+    private static ClickPace readPace(JsonObject root, ClickPace fallback, List<String> problems) {
+        if (!root.has(KEY_PACE)) {
+            return fallback;
+        }
+        JsonElement value = root.get(KEY_PACE);
+        if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isString()) {
+            problems.add("\"" + KEY_PACE + "\" must be a name, keeping " + fallback);
+            return fallback;
+        }
+        String name = value.getAsString().toUpperCase(Locale.ROOT);
+        for (ClickPace pace : ClickPace.values()) {
+            if (pace.name().equals(name)) {
+                return pace;
+            }
+        }
+        problems.add("unknown pace \"" + value.getAsString() + "\", keeping " + fallback);
         return fallback;
     }
 
@@ -330,6 +358,7 @@ public record LayoutConfig(
     public String toJson() {
         JsonObject root = new JsonObject();
         root.addProperty(KEY_WIDTH_POLICY, widthPolicy.name());
+        root.addProperty(KEY_PACE, pace.name());
         JsonArray resolvers = new JsonArray();
         if (resolveByTag) {
             resolvers.add(TAG);

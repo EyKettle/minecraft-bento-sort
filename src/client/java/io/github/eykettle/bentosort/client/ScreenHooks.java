@@ -2,6 +2,7 @@ package io.github.eykettle.bentosort.client;
 
 import io.github.eykettle.bentosort.click.Click;
 import io.github.eykettle.bentosort.click.ClickButton;
+import io.github.eykettle.bentosort.click.ClickPace;
 import io.github.eykettle.bentosort.click.SettleDetector;
 import io.github.eykettle.bentosort.family.StackKey;
 import io.github.eykettle.bentosort.plan.SlotTarget;
@@ -36,8 +37,9 @@ import net.minecraft.world.item.ItemStack;
  *
  * <p>A run lives for one container. It is dropped when the screen closes or the menu
  * changes, since its remaining clicks were computed from contents that no longer
- * exist. Clicks go out one per settlement so the server judges each against the
- * result of the one before it.
+ * exist. How fast the clicks go out is the player's choice: an instant plan leaves in
+ * one tick, a paced one waits for each click's result so the server judges every click
+ * against the one before it.
  */
 final class ScreenHooks {
 
@@ -60,7 +62,8 @@ final class ScreenHooks {
      *
      * <p>Reading it per sort would put a disk read inside a key press; a player who
      * edits the file by hand while the game is running gets the loaded copy until
-     * they reload it, which is what the file being a starting point means.
+     * they run {@code /bentosort reload}, which says there and then what it could not
+     * read rather than holding the complaint until a container is opened.
      */
     static void loadConfig() {
         List<String> problems = ModConfig.load();
@@ -161,7 +164,8 @@ final class ScreenHooks {
 
         SortRun.Start start = SortRun.press(cells, area, hoveredCell, !strip,
                 ModConfig.settings(),
-                stack -> maxStackSizeOf(stack, menu, area), containerId, cursorBusy);
+                stack -> maxStackSizeOf(stack, menu, area), containerId, cursorBusy,
+                ModConfig.pace());
         if (start instanceof SortRun.Start.Stopped stopped) {
             notice.show(stopped.message());
             area = null;
@@ -172,6 +176,45 @@ final class ScreenHooks {
         settle = new SettleDetector(SETTLE_TIMEOUT_TICKS);
         run = started.run();
         dispatch(client, screen, started.first());
+        drain(client, screen);
+    }
+
+    /**
+     * Sends whatever the run can send right now, without waiting for a tick.
+     *
+     * <p>An instant plan is a whole container's worth of clicks, and sending one per
+     * tick would make a sort that could be over in a frame take two seconds. This
+     * keeps asking until the run has nothing to hand over, so the wait is measured in
+     * clicks rather than in ticks. A paced run answers {@link SortRun.Outcome.Idle}
+     * on its second question and stops here.
+     */
+    private static void drain(Minecraft client, AbstractContainerScreen<?> screen) {
+        while (run != null) {
+            SortRun.Outcome outcome = run.step(
+                    screen.getMenu().containerId, true, isSettled(screen));
+            if (outcome instanceof SortRun.Outcome.Idle) {
+                return;
+            }
+            dispatch(client, screen, outcome);
+        }
+    }
+
+    /**
+     * Whether the container has caught up with the last click sent.
+     *
+     * <p>An instant run never asks: it does not hold a click back, so there is
+     * nothing to wait for and no fingerprint worth building. Answering here without
+     * reading the menu keeps the whole plan inside one tick instead of hashing
+     * thirty-six slots between every click.
+     */
+    private static boolean isSettled(AbstractContainerScreen<?> screen) {
+        if (run != null && run.pace() == ClickPace.INSTANT) {
+            return true;
+        }
+        if (settle == null) {
+            return true;
+        }
+        return settle.isSettled(fingerprint(screen.getMenu()));
     }
 
     /** Sends one step's click, or finishes. */
@@ -188,6 +231,9 @@ final class ScreenHooks {
             containerId = -1;
             return;
         }
+        if (outcome instanceof SortRun.Outcome.Idle) {
+            return;
+        }
         if (outcome instanceof SortRun.Outcome.Notice shown) {
             notice.show(shown.message());
             run = null;
@@ -201,14 +247,20 @@ final class ScreenHooks {
     private static void sendClick(Minecraft client, AbstractContainerScreen<?> screen, Click click) {
         int slotId = area.menuIndexOf(click.cell());
         int button = click.button() == ClickButton.LEFT ? 0 : 1;
-        if (settle != null) {
+        if (settle != null && run != null && run.pace() == ClickPace.PACED) {
             settle.markSent(fingerprint(screen.getMenu()));
         }
         client.gameMode.handleContainerInput(
                 screen.getMenu().containerId, slotId, button, ContainerInput.PICKUP, client.player);
     }
 
-    /** Advances a running sort once per tick. */
+    /**
+     * Advances a running sort once per tick.
+     *
+     * <p>An instant run sends its whole plan inside the press, so it has already
+     * finished by the time a tick comes round; one that is still here is paced, and
+     * a paced run is the only kind that waits for a settlement.
+     */
     private static void tick(Minecraft client) {
         OptionalScreens.openPending();
         if (run == null || settle == null) {
@@ -223,9 +275,7 @@ final class ScreenHooks {
             return;
         }
         settle.tick();
-        boolean settled = settle.isSettled(fingerprint(screen.getMenu()));
-        SortRun.Outcome outcome = run.step(screen.getMenu().containerId, true, settled);
-        dispatch(client, screen, outcome);
+        drain(client, screen);
     }
 
     /** The index of the menu slot under the pointer, or a negative number for none. */

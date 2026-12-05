@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.eykettle.bentosort.family.ItemId;
 import io.github.eykettle.bentosort.family.TagIndex;
+import io.github.eykettle.bentosort.click.ClickPace;
 import io.github.eykettle.bentosort.layout.RegionWidthPolicy;
 import io.github.eykettle.bentosort.plan.LayoutSettings;
 import java.util.List;
@@ -250,6 +251,7 @@ class LayoutConfigTest {
     void whatIsWrittenCanBeReadBack() {
         LayoutConfig original = new LayoutConfig(
                 RegionWidthPolicy.EVEN,
+                ClickPace.PACED,
                 true,
                 true,
                 true,
@@ -279,7 +281,7 @@ class LayoutConfigTest {
     @Test
     void aTagMemberIsRememberedAsATag() {
         LayoutConfig config = new LayoutConfig(
-                RegionWidthPolicy.GREEDY, true, false, true, List.of("c:"),
+                RegionWidthPolicy.GREEDY, ClickPace.INSTANT, true, false, true, List.of("c:"),
                 List.of(LayoutConfig.FamilyEntry.of(
                         io.github.eykettle.bentosort.family.FamilyId.of("metals"),
                         List.of("#c:ingots"))));

@@ -1,6 +1,7 @@
 package io.github.eykettle.bentosort.client;
 
 import com.google.gson.JsonParseException;
+import io.github.eykettle.bentosort.click.ClickPace;
 import io.github.eykettle.bentosort.config.LayoutConfig;
 import io.github.eykettle.bentosort.plan.LayoutSettings;
 import java.io.IOException;
@@ -36,6 +37,11 @@ final class ModConfig {
     /** The settings every sort should use. */
     static LayoutSettings settings() {
         return settings;
+    }
+
+    /** How fast a plan's clicks go out. */
+    static ClickPace pace() {
+        return config.pace();
     }
 
     /** What could not be read the last time the file was read. */

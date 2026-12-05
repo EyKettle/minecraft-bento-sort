@@ -1,6 +1,7 @@
 package io.github.eykettle.bentosort.plan;
 
 import io.github.eykettle.bentosort.click.Click;
+import io.github.eykettle.bentosort.click.ClickPace;
 import io.github.eykettle.bentosort.click.ClickSession;
 import io.github.eykettle.bentosort.family.StackKey;
 import io.github.eykettle.bentosort.layout.Region;
@@ -41,6 +42,17 @@ public final class SortRun {
         /** Every click has been sent. */
         record Finished() implements Outcome {
         }
+
+        /**
+         * Nothing to do this tick; ask again on the next one.
+         *
+         * <p>Distinct from a finished run and from a cancelled one. A pace that waits
+         * for the container to settle spends most of its ticks here, and a run that
+         * reported those ticks as cancellations would abandon itself on its first
+         * click.
+         */
+        record Idle() implements Outcome {
+        }
     }
 
     /**
@@ -62,9 +74,16 @@ public final class SortRun {
     }
 
     private final ClickSession session;
+    private final ClickPace pace;
 
-    private SortRun(ClickSession session) {
+    private SortRun(ClickSession session, ClickPace pace) {
         this.session = session;
+        this.pace = pace;
+    }
+
+    /** How fast this run's clicks go out. */
+    public ClickPace pace() {
+        return pace;
     }
 
     /**
@@ -81,21 +100,22 @@ public final class SortRun {
      */
     public static Start press(List<SlotTarget.SlotState> cells, SortableArea area,
             int hoveredCell, boolean wholeContainer, LayoutSettings settings,
-            ToIntFunction<StackKey> maxStackSizeOf, int containerId, boolean cursorBusy) {
+            ToIntFunction<StackKey> maxStackSizeOf, int containerId, boolean cursorBusy,
+            ClickPace pace) {
         if (cursorBusy) {
             return stopped("bento-sort.notice.cursor-busy");
         }
         if (wholeContainer) {
             SortDecision decision =
                     SortDecision.wholeContainer(cells, area.grid().shape(), settings, maxStackSizeOf);
-            return carryOut(decision, Optional.empty(), containerId);
+            return carryOut(decision, Optional.empty(), containerId, pace);
         }
         Optional<Region> strip = stripAt(area, hoveredCell, settings);
         if (strip.isEmpty()) {
             return stopped("bento-sort.notice.no-strip");
         }
         SortDecision decision = SortDecision.singleRegion(cells, strip.get(), settings, maxStackSizeOf);
-        return carryOut(decision, strip, containerId);
+        return carryOut(decision, strip, containerId, pace);
     }
 
     /**
@@ -104,13 +124,14 @@ public final class SortRun {
      * @param strip the strip a strip press confined itself to, so its clicks can be
      *              mapped back onto the area; empty for a whole-container press
      */
-    private static Start carryOut(SortDecision decision, Optional<Region> strip, int containerId) {
+    private static Start carryOut(SortDecision decision, Optional<Region> strip, int containerId,
+            ClickPace pace) {
         Optional<SortMessages.Message> message = SortMessages.forDecision(decision);
         if (message.isPresent()) {
             return new Start.Stopped(message.get());
         }
         List<Click> clicks = toAreaClicks(((SortDecision.Clicks) decision).clicks(), strip);
-        SortRun run = new SortRun(ClickSession.of(containerId, clicks));
+        SortRun run = new SortRun(ClickSession.of(containerId, clicks), pace);
         return new Start.Started(run, run.step(containerId, true, true));
     }
 
@@ -129,12 +150,19 @@ public final class SortRun {
 
     /** Asks a running sort for its next step. */
     public Outcome step(int containerId, boolean screenOpen, boolean settled) {
-        ClickSession.Step step = session.advance(containerId, screenOpen, settled);
+        // An instant run does not wait to be told the container caught up: the client
+        // already applied every click to its own copy of the menu as it sent it, so
+        // the sequence it is walking is the one the server will walk too.
+        boolean caughtUp = pace == ClickPace.INSTANT || settled;
+        ClickSession.Step step = session.advance(containerId, screenOpen, caughtUp);
         if (step instanceof ClickSession.Step.Send send) {
             return new Outcome.Send(send.click());
         }
         if (step instanceof ClickSession.Step.Done) {
             return new Outcome.Finished();
+        }
+        if (step instanceof ClickSession.Step.Wait) {
+            return new Outcome.Idle();
         }
         return new Outcome.Notice(new SortMessages.Message("bento-sort.notice.cancelled"));
     }

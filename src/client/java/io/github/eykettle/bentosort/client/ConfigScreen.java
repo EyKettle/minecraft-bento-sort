@@ -1,5 +1,6 @@
 package io.github.eykettle.bentosort.client;
 
+import io.github.eykettle.bentosort.click.ClickPace;
 import io.github.eykettle.bentosort.config.LayoutConfig;
 import io.github.eykettle.bentosort.layout.RegionWidthPolicy;
 import me.shedaniel.clothconfig2.api.ConfigBuilder;
@@ -50,8 +51,22 @@ final class ConfigScreen {
                 .setSaveConsumer(policy -> chosen[0] = policy)
                 .build());
 
+        ClickPace[] pace = {current.pace()};
+        general.addEntry(entries
+                .startEnumSelector(
+                        Component.translatable("bento-sort.config.pace"),
+                        ClickPace.class,
+                        current.pace())
+                .setDefaultValue(() -> ClickPace.INSTANT)
+                .setTooltip(
+                        Component.translatable("bento-sort.config.pace.tooltip.instant"),
+                        Component.translatable("bento-sort.config.pace.tooltip.paced"))
+                .setSaveConsumer(chosenPace -> pace[0] = chosenPace)
+                .build());
+
         builder.setSavingRunnable(() -> ModConfig.replace(new LayoutConfig(
                 chosen[0],
+                pace[0],
                 current.resolveByTag(),
                 current.resolveByTable(),
                 current.resolveByName(),

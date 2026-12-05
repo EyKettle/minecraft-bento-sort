@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.eykettle.bentosort.click.Click;
+import io.github.eykettle.bentosort.click.ClickPace;
 import io.github.eykettle.bentosort.family.ItemId;
 import io.github.eykettle.bentosort.family.StackKey;
 import io.github.eykettle.bentosort.layout.ContainerShape;
@@ -50,7 +51,7 @@ class SortRunTest {
     private static SortRun.Start press(List<SlotTarget.SlotState> cells, int hovered,
             boolean whole) {
         return SortRun.press(cells, chest(), hovered, whole,
-                LayoutSettings.defaults(), item -> SIXTY_FOUR, 1, false);
+                LayoutSettings.defaults(), item -> SIXTY_FOUR, 1, false, ClickPace.INSTANT);
     }
 
     private static SortMessages.Message messageOf(SortRun.Start start) {
@@ -98,7 +99,7 @@ class SortRunTest {
     @Test
     void aBusyCursorIsRefusedBeforeAnythingElse() {
         SortRun.Start start = SortRun.press(cells(), chest(), -1, true,
-                LayoutSettings.defaults(), item -> SIXTY_FOUR, 1, true);
+                LayoutSettings.defaults(), item -> SIXTY_FOUR, 1, true, ClickPace.INSTANT);
         assertEquals("bento-sort.notice.cursor-busy", messageOf(start).key());
     }
 

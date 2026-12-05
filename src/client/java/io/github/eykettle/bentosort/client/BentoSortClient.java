@@ -37,11 +37,11 @@ public final class BentoSortClient implements ClientModInitializer {
                 InputConstants.Type.KEYBOARD,
                 InputConstants.KEY_R,
                 category));
-        sortStrip = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+        sortStrip = KeyMappingHelper.registerKeyMapping(new ChordKeyMapping(
                 "key.bento-sort.sort-strip",
-                InputConstants.Type.KEYBOARD,
                 InputConstants.KEY_R,
-                category));
+                category,
+                () -> sortAll));
         ScreenHooks.install();
         ScreenHooks.loadConfig();
         Commands.register();

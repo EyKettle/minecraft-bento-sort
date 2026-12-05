@@ -26,5 +26,11 @@
   "bento-sort.config.width-policy": "Width cut",
   "bento-sort.config.width-policy.tooltip.greedy": "Greedy: nine wide becomes 3+3+3, seven wide becomes 3+3+1. The leftover column is one cell wide.",
   "bento-sort.config.width-policy.tooltip.even": "Even: seven wide becomes 3+2+2. No column is narrower than two cells.",
-  "bento-sort.command.no-config-screen": "No settings screen: install Cloth Config to get one"
+  "bento-sort.command.no-config-screen": "No settings screen: install Cloth Config to get one",
+  "bento-sort.command.unknown-pace": "Unknown pace \"%s\"; the known ones are %s",
+  "bento-sort.command.pace-set": "Clicks go out %s",
+  "bento-sort.config.pace": "Click timing",
+  "bento-sort.config.pace.tooltip.instant": "Instant: the whole plan goes out at once, in the tick the key is pressed.",
+  "bento-sort.config.pace.tooltip.paced": "Paced: one click per tick. Slower, but spreads the packets out.",
+  "bento-sort.key.chord": "Ctrl+%s"
 }

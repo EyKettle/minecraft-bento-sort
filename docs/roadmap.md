@@ -8,30 +8,17 @@ dependency order, not preference.
 With this on, a shift-click lands in the region its item belongs to instead of
 the first free slot, so a deposit no longer needs a sort afterwards.
 
-`ChestMenu.quickMoveStack` calls `moveItemStackTo(stack, 0, containerSize, false)`
-and the destination is decided on the side that handles the click. The client
-sends only `ContainerInput.QUICK_MOVE`, so it cannot choose the destination.
-
-The destination is therefore chosen where the click is handled: a server half.
-A single-player world has an integrated server, so this needs the mod on the
-server side of the session, not a dedicated server.
-
-## One message per sort
-
-When both sides have the mod, a sort is sent as one message instead of a click
-per stack.
-
-`PayloadTypeRegistry.serverboundPlay()` and `clientboundPlay()` register the
-channels; `ServerPlayNetworking.canSend` answers whether the other side has the
-mod, which decides between the message and the click path.
+The destination is chosen by the side that handles the click, so the deposit
+takes one of two paths; `docs/managed-deposit.md` states both and the check each
+one makes.
 
 ## Environment metadata
 
-A version is published as `client_only_server_optional` once a server half
-exists, and as `client_only` until then. Until a server half exists, `client_only`
-is the truth: nothing in the mod runs on a server.
+A version is published as `client_only_server_optional` once the server half
+ships, and as `client_only` until then. Until the server half exists,
+`client_only` is the truth: nothing in the mod runs on a server.
 
 ## Order
 
-Managed deposit and one-message sorting share the server half, and the
-environment metadata follows them.
+Managed deposit brings the server half with it, and the environment metadata
+follows it.

@@ -1,0 +1,101 @@
+package io.github.eykettle.bentosort.plan;
+
+import io.github.eykettle.bentosort.family.ItemId;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * The contents a container should end up with, one entry per grid cell.
+ *
+ * <p>The snapshot is the whole answer the layout produces: it says nothing about
+ * how to reach it, so the same snapshot serves a client that clicks slots, a
+ * server that rewrites stacks, and a test that compares against an expectation.
+ */
+public final class SlotTarget {
+
+    private final int width;
+    private final int height;
+    private final List<SlotState> cells;
+
+    private SlotTarget(int width, int height, List<SlotState> cells) {
+        this.width = width;
+        this.height = height;
+        this.cells = List.copyOf(cells);
+    }
+
+    /**
+     * Reads a placement into per-cell contents.
+     *
+     * <p>Cells no region filled are empty. Cells a region filled but did not reach
+     * — because the item ended partway through its last region — are empty too:
+     * a region's remainder stays blank so the item's shape stays readable.
+     */
+    public static SlotTarget from(Placement placement) {
+        int width = placement.layout().shape().width();
+        int height = placement.layout().shape().height();
+        List<SlotState> cells = new ArrayList<>(width * height);
+        for (int index = 0; index < width * height; index++) {
+            cells.add(SlotState.EMPTY);
+        }
+        for (RegionContent content : placement.contents()) {
+            List<CellFill> fills = content.fills();
+            List<Integer> indices = content.filledCellIndices();
+            for (int i = 0; i < fills.size(); i++) {
+                CellFill fill = fills.get(i);
+                cells.set(indices.get(i), new SlotState(fill.item().item(), fill.count()));
+            }
+        }
+        return new SlotTarget(width, height, cells);
+    }
+
+    public int width() {
+        return width;
+    }
+
+    public int height() {
+        return height;
+    }
+
+    /** Contents of every cell in menu-slot order; empty entries are air. */
+    public List<SlotState> cells() {
+        return cells;
+    }
+
+    public SlotState at(int column, int row) {
+        return cells.get(row * width + column);
+    }
+
+    public SlotState at(int index) {
+        return cells.get(index);
+    }
+
+    public Optional<ItemId> itemAt(int index) {
+        return Optional.ofNullable(cells.get(index).item());
+    }
+
+    /** Cells holding something, in menu-slot order. */
+    public int occupiedCellCount() {
+        return (int) cells.stream().filter(SlotState::isOccupied).count();
+    }
+
+    /** One cell's contents; an empty cell is air. */
+    public record SlotState(ItemId item, int count) {
+
+        public static final SlotState EMPTY = new SlotState(null, 0);
+
+        public SlotState {
+            if (item == null && count != 0) {
+                throw new IllegalArgumentException("an empty cell cannot hold " + count);
+            }
+            if (item != null && count < 1) {
+                throw new IllegalArgumentException(
+                        "a cell holding " + item + " must hold at least one");
+            }
+        }
+
+        public boolean isOccupied() {
+            return item != null;
+        }
+    }
+}

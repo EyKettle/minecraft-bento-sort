@@ -193,7 +193,7 @@ public record LayoutConfig(
         }
 
         List<String> tagPrefixes = root.has(KEY_TAG_PREFIXES)
-                ? readStringList(root.get(KEY_TAG_PREFIXES), KEY_TAG_PREFIXES, problems)
+                ? readTagPrefixes(root.get(KEY_TAG_PREFIXES), problems)
                 : fallback.tagPrefixes();
         if (byTag && tagPrefixes.isEmpty()) {
             problems.add("tag resolution is on but no tag prefix is listed, so it cannot "
@@ -300,6 +300,50 @@ public record LayoutConfig(
         return List.copyOf(values);
     }
 
+    /**
+     * The tag prefixes that can actually name something.
+     *
+     * <p>A blank prefix would match every tag and claim the whole tag as a family
+     * name, which is never what a player wrote, so it is reported and dropped.
+     */
+    private static List<String> readTagPrefixes(JsonElement element, List<String> problems) {
+        List<String> written = readStringList(element, KEY_TAG_PREFIXES, problems);
+        List<String> usable = new ArrayList<>(written.size());
+        for (String prefix : written) {
+            if (prefix.isBlank()) {
+                problems.add("a tag prefix is blank, so every tag would match it; skipping it");
+                continue;
+            }
+            usable.add(prefix);
+        }
+        return List.copyOf(usable);
+    }
+
+    /**
+     * Why a member cannot join a family, or empty when it can.
+     *
+     * <p>The check exists because a member is parsed into an {@link ItemId} or a tag
+     * name, and both reject a blank: an empty entry in the file is a leftover comma,
+     * which the reader would otherwise have to crash on or swallow silently.
+     */
+    public static Optional<String> problemWithMember(String member) {
+        if (member == null || member.isBlank()) {
+            return Optional.of("it is blank");
+        }
+        if (member.startsWith(TAG_MARK)) {
+            String tag = member.substring(TAG_MARK.length());
+            return tag.isBlank()
+                    ? Optional.of("it says \"#\" without a tag name")
+                    : Optional.empty();
+        }
+        try {
+            ItemId.parse(member);
+        } catch (IllegalArgumentException e) {
+            return Optional.of("it does not name an item: " + e.getMessage());
+        }
+        return Optional.empty();
+    }
+
     private static List<FamilyEntry> readFamilies(JsonElement element, List<String> problems) {
         if (!element.isJsonArray()) {
             problems.add("\"" + KEY_FAMILIES + "\" must be a list");
@@ -330,11 +374,33 @@ public record LayoutConfig(
                 continue;
             }
             List<String> members = family.has(KEY_MEMBERS)
-                    ? readStringList(family.get(KEY_MEMBERS), KEY_MEMBERS, problems)
+                    ? readMembers(family.get(KEY_MEMBERS), id, problems)
                     : List.of();
             families.add(FamilyEntry.of(FamilyId.of(id), members));
         }
         return List.copyOf(families);
+    }
+
+    private static List<String> readMembers(JsonElement element, String familyId,
+            List<String> problems) {
+        List<String> written = readStringList(element, KEY_MEMBERS, problems);
+        List<String> usable = new ArrayList<>(written.size());
+        Set<String> seen = new LinkedHashSet<>();
+        for (String member : written) {
+            Optional<String> problem = problemWithMember(member);
+            if (problem.isPresent()) {
+                problems.add("family \"" + familyId + "\" has a member that names nothing ("
+                        + problem.get() + "), skipping it");
+                continue;
+            }
+            if (!seen.add(member)) {
+                problems.add("family \"" + familyId + "\" lists \"" + member
+                        + "\" twice, keeping the first");
+                continue;
+            }
+            usable.add(member);
+        }
+        return List.copyOf(usable);
     }
 
     /**

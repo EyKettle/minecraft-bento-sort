@@ -347,4 +347,56 @@ class LayoutConfigTest {
 
         assertEquals(List.of("c:ingots"), config.families().getFirst().tagMembers());
     }
+
+    @Test
+    void aMemberThatNamesNothingIsReportedRatherThanThrown() {
+        // Each of these would be a crash if the reader passed it straight to ItemId,
+        // and an empty string is what a trailing comma in the file leaves behind.
+        for (String bad : List.of("", "   ", "#", "minecraft:", ":iron_ingot")) {
+            LayoutConfig.Parsed parsed = LayoutConfig.parse(
+                    "{\"families\": [{\"id\": \"a\", \"members\": [\"" + bad + "\"]}]}");
+
+            assertTrue(parsed.config().families().getFirst().tagMembers().isEmpty(),
+                    "a bad tag member should not be kept: " + bad);
+            assertTrue(parsed.config().families().getFirst().itemMembers().isEmpty(),
+                    "a bad item member should not be kept: " + bad);
+            assertTrue(parsed.problems().stream().anyMatch(p -> p.contains("names nothing")),
+                    "the reader should say what it skipped: " + parsed.problems());
+        }
+    }
+
+    @Test
+    void aMemberListedTwiceIsKeptOnceAndReported() {
+        LayoutConfig.Parsed parsed = LayoutConfig.parse(
+                "{\"families\": [{\"id\": \"a\", \"members\": [\"#c:ingots\", \"#c:ingots\"]}]}");
+
+        assertEquals(List.of("c:ingots"), parsed.config().families().getFirst().tagMembers());
+        assertTrue(parsed.problems().stream().anyMatch(p -> p.contains("twice")),
+                "a repeated member should be reported: " + parsed.problems());
+    }
+
+    @Test
+    void aBlankTagPrefixIsDroppedBecauseItWouldMatchEveryTag() {
+        LayoutConfig.Parsed parsed = LayoutConfig.parse(
+                "{\"resolvers\": [\"tag\"], \"tagPrefixes\": [\"\", \"c:ingots/\"]}");
+
+        assertEquals(List.of("c:ingots/"), parsed.config().tagPrefixes());
+        assertTrue(parsed.config().resolveByTag(),
+                "a usable prefix is still there, so tag resolution stays on");
+        assertTrue(parsed.problems().stream().anyMatch(p -> p.contains("blank")),
+                "the dropped prefix should be reported: " + parsed.problems());
+    }
+
+    @Test
+    void oneBadMemberDoesNotCostTheRestOfTheFamily() {
+        LayoutConfig.Parsed parsed = LayoutConfig.parse("""
+                {"families": [{"id": "metal",
+                  "members": ["minecraft:iron_ingot", "", "minecraft:gold_ingot"]}]}
+                """);
+
+        assertEquals(List.of(ItemId.parse("minecraft:iron_ingot"),
+                        ItemId.parse("minecraft:gold_ingot")),
+                parsed.config().families().getFirst().itemMembers());
+        assertEquals(1, parsed.problems().size(), parsed.problems().toString());
+    }
 }

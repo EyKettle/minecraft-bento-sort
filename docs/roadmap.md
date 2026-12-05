@@ -3,33 +3,6 @@
 What the mod does not do yet, and what each addition rests on. Order is
 dependency order, not preference.
 
-## Compact mode
-
-A choice of `AUTO`, `FAMILY`, `ALL`; default `AUTO`.
-
-`AUTO` is the behaviour now: step down a compression level only when the
-container cannot hold every item type at one region each. `FAMILY` collapses
-items of one family into a shared region even when there is room. `ALL`
-collapses to tag groups even when there is room.
-
-`LayoutPlanner.arrange` already walks `SEPARATE → FAMILY → TAG_GROUP` and stops
-at the first level that fits. The change is to start the walk at the chosen
-level; the walk still steps down when the chosen level does not fit.
-
-Reachable from `/bentosort compact`, the settings screen, and `compact` in
-`bento-sort.json`.
-
-## Sort on open
-
-A toggle. When on, opening a container sorts it once.
-
-The container is sorted, never the player inventory: the inventory is the
-player's own space, and reordering it on every container open would move
-things the player did not point at.
-
-`ScreenEvents.AFTER_INIT` already runs for every container screen and is where
-the key handlers attach.
-
 ## Families in the settings screen
 
 Families are edited in Cloth Config rather than only in `bento-sort.json`.
@@ -69,6 +42,6 @@ is the truth: nothing in the mod runs on a server.
 
 ## Order
 
-Compact mode, sort on open and family editing are independent and need no
-server. Managed deposit and one-message sorting share the server half, and the
-environment metadata follows them.
+Family editing is independent and needs no server. Managed deposit and
+one-message sorting share the server half, and the environment metadata follows
+them.

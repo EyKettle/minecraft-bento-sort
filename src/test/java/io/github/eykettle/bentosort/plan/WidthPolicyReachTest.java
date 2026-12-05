@@ -41,6 +41,7 @@ class WidthPolicyReachTest {
                 List.of(),
                 policy,
                 CompactMode.AUTO,
+                false,
                 false);
     }
 

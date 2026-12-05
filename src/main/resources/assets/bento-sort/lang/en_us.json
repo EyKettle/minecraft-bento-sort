@@ -47,5 +47,9 @@
   "bento-sort.config.families": "Families",
   "bento-sort.config.families.tooltip": "One family per line, in the order they should sit in the container: an id, then \"=\", then the tags and items it claims, separated by commas. A member written with a leading # is a tag.",
   "bento-sort.config.families.add": "Add a family",
-  "bento-sort.config.families.remove": "Remove this family"
+  "bento-sort.config.families.remove": "Remove this family",
+  "bento-sort.command.managed-deposit-on": "Shift-clicks now land where the layout puts them",
+  "bento-sort.command.managed-deposit-off": "Shift-clicks go where the game puts them",
+  "bento-sort.config.managed-deposit": "Managed deposit",
+  "bento-sort.config.managed-deposit.tooltip": "Put a shift-clicked stack in the region its item belongs to instead of the first free cell."
 }

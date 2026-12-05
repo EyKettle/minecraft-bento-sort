@@ -44,6 +44,7 @@ class SortDecisionTest {
                 List.of(),
                 RegionWidthPolicy.GREEDY,
                 CompactMode.AUTO,
+                false,
                 false);
     }
 

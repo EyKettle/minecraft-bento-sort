@@ -14,9 +14,10 @@ import java.util.Set;
  *
  * <p>Grouped into one value so a caller hands over one thing: which chain names a
  * family, which order families sit in, which tags are known, which tag prefixes
- * may form a group, how the container's width is cut, how tightly a container
- * with room to spare is packed, and whether opening one sorts it. A container shape is not part of it, because the
- * same settings lay out a chest and a hopper the moment a shape arrives.
+ * may form a group, how the container's width is cut, how tightly a container with room
+ * to spare is packed, whether opening one sorts it, and whether a shift-click picks its
+ * own destination. A container shape is not part of it, because the same settings lay
+ * out a chest and a hopper the moment a shape arrives.
  */
 public record LayoutSettings(
         FamilyResolverChain families,
@@ -25,7 +26,8 @@ public record LayoutSettings(
         List<String> groupTagPrefixes,
         RegionWidthPolicy widthPolicy,
         CompactMode compact,
-        boolean sortOnOpen) {
+        boolean sortOnOpen,
+        boolean managedDeposit) {
 
     public LayoutSettings {
         if (families == null || order == null || tags == null || groupTagPrefixes == null
@@ -44,6 +46,7 @@ public record LayoutSettings(
                 List.of(),
                 RegionWidthPolicy.GREEDY,
                 CompactMode.AUTO,
+                false,
                 false);
     }
 

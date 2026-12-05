@@ -16,6 +16,7 @@ import java.util.Optional;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -92,6 +93,9 @@ final class ScreenHooks {
                             draw(containerScreen, graphics, panelNotice));
             ScreenKeyboardEvents.afterKeyPress(screen).register(
                     (pressed, event) -> onKeyPressed(client, containerScreen, panelNotice, event));
+            ScreenMouseEvents.allowMouseClick(screen).register(
+                    (clicked, event) -> !Deposits.intercept(containerScreen, event.button(),
+                            event.hasShiftDown()));
             ScreenEvents.remove(screen).register(removed -> {
                 notice = null;
                 panelNotice.clear();

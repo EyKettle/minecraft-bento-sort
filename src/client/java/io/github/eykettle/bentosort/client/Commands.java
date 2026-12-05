@@ -55,6 +55,10 @@ final class Commands {
                                 .then(ClientCommands.argument("on", BoolArgumentType.bool())
                                         .executes(ctx -> setSortOnOpen(ctx.getSource(),
                                                 BoolArgumentType.getBool(ctx, "on")))))
+                        .then(ClientCommands.literal("managed-deposit")
+                                .then(ClientCommands.argument("on", BoolArgumentType.bool())
+                                        .executes(ctx -> setManagedDeposit(ctx.getSource(),
+                                                BoolArgumentType.getBool(ctx, "on")))))
                         .then(ClientCommands.literal("family")
                                 .then(ClientCommands.literal("list")
                                         .executes(ctx -> listFamilies(ctx.getSource())))
@@ -115,6 +119,14 @@ final class Commands {
         source.sendFeedback(Component.translatable(
                 on ? "bento-sort.command.sort-on-open-on"
                         : "bento-sort.command.sort-on-open-off"));
+        return 1;
+    }
+
+    private static int setManagedDeposit(FabricClientCommandSource source, boolean on) {
+        ModConfig.replace(ModConfig.current().withManagedDeposit(on));
+        source.sendFeedback(Component.translatable(
+                on ? "bento-sort.command.managed-deposit-on"
+                        : "bento-sort.command.managed-deposit-off"));
         return 1;
     }
 

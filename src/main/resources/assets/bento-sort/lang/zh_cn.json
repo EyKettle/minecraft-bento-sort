@@ -47,5 +47,9 @@
   "bento-sort.config.families": "系列",
   "bento-sort.config.families.tooltip": "每行一个系列，行的顺序即它们在容器里的顺序：先是系列名，然后 “=”，然后是用逗号分开的标签和物品。以 # 开头的成员是标签。",
   "bento-sort.config.families.add": "添加一个系列",
-  "bento-sort.config.families.remove": "删除这个系列"
+  "bento-sort.config.families.remove": "删除这个系列",
+  "bento-sort.command.managed-deposit-on": "Shift 点击现在落在布局给它安排的位置",
+  "bento-sort.command.managed-deposit-off": "Shift 点击回到游戏原本的去处",
+  "bento-sort.config.managed-deposit": "托管存入",
+  "bento-sort.config.managed-deposit.tooltip": "把 Shift 点击的整叠物品直接放进它所属的区域，而不是第一个空格子。"
 }

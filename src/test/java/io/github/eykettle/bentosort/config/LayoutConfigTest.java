@@ -258,6 +258,7 @@ class LayoutConfigTest {
                 true,
                 true,
                 true,
+                true,
                 List.of("c:", "forge:"),
                 List.of(LayoutConfig.FamilyEntry.of(
                         io.github.eykettle.bentosort.family.FamilyId.of("metal"),
@@ -290,6 +291,49 @@ class LayoutConfigTest {
 
         assertTrue(parsed.isClean(), parsed.problems().toString());
         assertTrue(parsed.config().sortOnOpen());
+    }
+
+    @Test
+    void managedDepositIsOffUnlessTheFileSaysOtherwise() {
+        assertFalse(LayoutConfig.defaults().managedDeposit(),
+                "a fresh install leaves a shift-click exactly where the game puts it");
+    }
+
+    @Test
+    void managedDepositIsRead() {
+        LayoutConfig.Parsed parsed = LayoutConfig.parse("{\"managedDeposit\": true}");
+
+        assertTrue(parsed.isClean(), parsed.problems().toString());
+        assertTrue(parsed.config().managedDeposit());
+    }
+
+    @Test
+    void managedDepositReachesTheSettings() {
+        LayoutConfig.Parsed parsed = LayoutConfig.parse("{\"managedDeposit\": true}");
+
+        assertTrue(parsed.config().toSettings(item -> Set.of()).managedDeposit(),
+                "the screen that intercepts a shift-click reads this one value");
+    }
+
+    @Test
+    void aManagedDepositThatIsNotABooleanKeepsTheDefaultAndSaysSo() {
+        LayoutConfig.Parsed parsed = LayoutConfig.parse("{\"managedDeposit\": \"yes\"}");
+
+        assertFalse(parsed.config().managedDeposit());
+        assertFalse(parsed.isClean());
+    }
+
+    @Test
+    void changingOneSettingLeavesTheOthersAlone() {
+        LayoutConfig before = LayoutConfig.parse(
+                "{\"managedDeposit\": true, \"sortOnOpen\": true, \"pace\": \"PACED\"}")
+                .config();
+
+        LayoutConfig after = before.withCompact(CompactMode.ALL);
+
+        assertTrue(after.managedDeposit(), "a command for one setting must not reset another");
+        assertTrue(after.sortOnOpen());
+        assertEquals(ClickPace.PACED, after.pace());
     }
 
     @Test
@@ -338,8 +382,8 @@ class LayoutConfigTest {
     @Test
     void aTagMemberIsRememberedAsATag() {
         LayoutConfig config = new LayoutConfig(
-                RegionWidthPolicy.GREEDY, ClickPace.INSTANT, CompactMode.AUTO, false, true, false,
-                true,
+                RegionWidthPolicy.GREEDY, ClickPace.INSTANT, CompactMode.AUTO, false, false, true,
+                false, true,
                 List.of("c:"),
                 List.of(LayoutConfig.FamilyEntry.of(
                         io.github.eykettle.bentosort.family.FamilyId.of("metals"),

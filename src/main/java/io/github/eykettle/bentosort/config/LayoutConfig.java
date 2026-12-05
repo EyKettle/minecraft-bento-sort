@@ -46,6 +46,7 @@ public record LayoutConfig(
         ClickPace pace,
         CompactMode compact,
         boolean sortOnOpen,
+        boolean managedDeposit,
         boolean resolveByTag,
         boolean resolveByTable,
         boolean resolveByName,
@@ -56,6 +57,7 @@ public record LayoutConfig(
     private static final String KEY_PACE = "pace";
     private static final String KEY_COMPACT = "compact";
     private static final String KEY_SORT_ON_OPEN = "sortOnOpen";
+    private static final String KEY_MANAGED_DEPOSIT = "managedDeposit";
     private static final String KEY_RESOLVERS = "resolvers";
     private static final String KEY_TAG_PREFIXES = "tagPrefixes";
     private static final String KEY_FAMILIES = "families";
@@ -88,7 +90,7 @@ public record LayoutConfig(
     public static LayoutConfig defaults() {
         return new LayoutConfig(
                 RegionWidthPolicy.GREEDY, ClickPace.INSTANT, CompactMode.AUTO, false, false, false,
-                true, List.of(), List.of());
+                false, true, List.of(), List.of());
     }
 
     /**
@@ -170,6 +172,8 @@ public record LayoutConfig(
         ClickPace pace = readPace(root, fallback.pace(), problems);
         CompactMode compact = readCompact(root, fallback.compact(), problems);
         boolean sortOnOpen = readBoolean(root, KEY_SORT_ON_OPEN, fallback.sortOnOpen(), problems);
+        boolean managedDeposit =
+                readBoolean(root, KEY_MANAGED_DEPOSIT, fallback.managedDeposit(), problems);
 
         boolean byTag = fallback.resolveByTag();
         boolean byTable = fallback.resolveByTable();
@@ -206,8 +210,8 @@ public record LayoutConfig(
                 : fallback.families();
 
         return new Parsed(
-                new LayoutConfig(widthPolicy, pace, compact, sortOnOpen, byTag, byTable, byName,
-                        tagPrefixes, families),
+                new LayoutConfig(widthPolicy, pace, compact, sortOnOpen, managedDeposit, byTag,
+                        byTable, byName, tagPrefixes, families),
                 problems);
     }
 
@@ -429,7 +433,8 @@ public record LayoutConfig(
                 compressedTagPrefixes(),
                 widthPolicy,
                 compact,
-                sortOnOpen);
+                sortOnOpen,
+                managedDeposit);
     }
 
     private List<FamilyMembership> memberships() {
@@ -474,6 +479,7 @@ public record LayoutConfig(
         root.addProperty(KEY_PACE, pace.name());
         root.addProperty(KEY_COMPACT, compact.name());
         root.addProperty(KEY_SORT_ON_OPEN, sortOnOpen);
+        root.addProperty(KEY_MANAGED_DEPOSIT, managedDeposit);
         JsonArray resolvers = new JsonArray();
         if (resolveByTag) {
             resolvers.add(TAG);
@@ -520,27 +526,32 @@ public record LayoutConfig(
      * silently resets it, so each change goes through one place that carries them all.
      */
     public LayoutConfig withWidthPolicy(RegionWidthPolicy policy) {
-        return new LayoutConfig(policy, pace, compact, sortOnOpen, resolveByTag, resolveByTable,
-                resolveByName, tagPrefixes, families);
+        return new LayoutConfig(policy, pace, compact, sortOnOpen, managedDeposit, resolveByTag,
+                resolveByTable, resolveByName, tagPrefixes, families);
     }
 
     public LayoutConfig withPace(ClickPace next) {
-        return new LayoutConfig(widthPolicy, next, compact, sortOnOpen, resolveByTag,
+        return new LayoutConfig(widthPolicy, next, compact, sortOnOpen, managedDeposit, resolveByTag,
                 resolveByTable, resolveByName, tagPrefixes, families);
     }
 
     public LayoutConfig withCompact(CompactMode next) {
-        return new LayoutConfig(widthPolicy, pace, next, sortOnOpen, resolveByTag,
+        return new LayoutConfig(widthPolicy, pace, next, sortOnOpen, managedDeposit, resolveByTag,
                 resolveByTable, resolveByName, tagPrefixes, families);
     }
 
     public LayoutConfig withSortOnOpen(boolean on) {
-        return new LayoutConfig(widthPolicy, pace, compact, on, resolveByTag, resolveByTable,
-                resolveByName, tagPrefixes, families);
+        return new LayoutConfig(widthPolicy, pace, compact, on, managedDeposit, resolveByTag,
+                resolveByTable, resolveByName, tagPrefixes, families);
+    }
+
+    public LayoutConfig withManagedDeposit(boolean on) {
+        return new LayoutConfig(widthPolicy, pace, compact, sortOnOpen, on, resolveByTag,
+                resolveByTable, resolveByName, tagPrefixes, families);
     }
 
     public LayoutConfig withFamilies(List<FamilyEntry> next) {
-        return new LayoutConfig(widthPolicy, pace, compact, sortOnOpen, resolveByTag,
+        return new LayoutConfig(widthPolicy, pace, compact, sortOnOpen, managedDeposit, resolveByTag,
                 resolveByTable, resolveByName, tagPrefixes, next);
     }
 }

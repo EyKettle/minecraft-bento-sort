@@ -91,6 +91,16 @@ final class ConfigScreen {
                 .setSaveConsumer(on -> sortOnOpen[0] = on)
                 .build());
 
+        boolean[] managedDeposit = {current.managedDeposit()};
+        general.addEntry(entries
+                .startBooleanToggle(
+                        Component.translatable("bento-sort.config.managed-deposit"),
+                        current.managedDeposit())
+                .setDefaultValue(false)
+                .setTooltip(Component.translatable("bento-sort.config.managed-deposit.tooltip"))
+                .setSaveConsumer(on -> managedDeposit[0] = on)
+                .build());
+
         List<String>[] familyLines = new List[]{FamilyLines.writeAll(current.families())};
         general.addEntry(entries
                 .startStrList(
@@ -118,6 +128,7 @@ final class ConfigScreen {
                     .withPace(pace[0])
                     .withCompact(compact[0])
                     .withSortOnOpen(sortOnOpen[0])
+                    .withManagedDeposit(managedDeposit[0])
                     .withFamilies(families);
             ModConfig.replace(next);
         });

@@ -5,8 +5,11 @@
   "version": "${version}",
   "description": "Arranges a container into three-cell regions so an item never drifts to the other side of a row.",
   "license": "MIT",
-  "environment": "client",
+  "environment": "*",
   "entrypoints": {
+    "main": [
+      "io.github.eykettle.bentosort.server.BentoSortServer"
+    ],
     "client": [
       "io.github.eykettle.bentosort.client.BentoSortClient"
     ],

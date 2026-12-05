@@ -22,6 +22,9 @@ final class OptionalScreens {
 
     private static final String CLOTH_CONFIG = "cloth-config";
 
+    /** A screen asked for this tick that has to wait for the next one. */
+    private static Screen pending;
+
     private OptionalScreens() {
     }
 
@@ -45,18 +48,34 @@ final class OptionalScreens {
     }
 
     /**
-     * Opens the settings screen, or says why it cannot be opened.
+     * Asks for the settings screen to be opened, or says why it cannot be.
      *
      * <p>Called from a command, which is a path that exists whether the mod list does
      * or not. A player without Cloth Config still has the commands; the sentence they
      * read names the mod they would need rather than failing silently.
+     *
+     * <p>The screen is not shown here. A command runs inside the chat screen's submit
+     * handler, and that handler closes the chat screen as soon as it returns — so a
+     * screen opened now is replaced by nothing before it is ever drawn. The request is
+     * held until the next tick, which is the first moment the chat screen is really
+     * gone.
      */
     static boolean open(Screen parent) {
         Screen built = configScreenFor(parent);
         if (built == null) {
             return false;
         }
-        Minecraft.getInstance().setScreenAndShow(built);
+        pending = built;
         return true;
+    }
+
+    /** Shows a screen a command asked for, once the chat screen has finished closing. */
+    static void openPending() {
+        if (pending == null) {
+            return;
+        }
+        Screen screen = pending;
+        pending = null;
+        Minecraft.getInstance().setScreenAndShow(screen);
     }
 }

@@ -210,6 +210,7 @@ final class ScreenHooks {
 
     /** Advances a running sort once per tick. */
     private static void tick(Minecraft client) {
+        OptionalScreens.openPending();
         if (run == null || settle == null) {
             return;
         }

@@ -1,0 +1,12 @@
+{
+  "key.category.bento-sort.sorting": "Bento Sort",
+  "key.bento-sort.sort": "Sort container",
+  "key.bento-sort.sort-strip": "Sort strip under pointer",
+  "bento-sort.notice.already-arranged": "Already arranged",
+  "bento-sort.notice.does-not-fit": "Does not fit: needs %s regions, has %s",
+  "bento-sort.notice.cannot-rearrange": "Cannot rearrange this container",
+  "bento-sort.notice.cursor-busy": "Put down what you are carrying first",
+  "bento-sort.notice.no-strip": "Point at a slot to sort its strip",
+  "bento-sort.notice.no-grid": "These slots do not form a grid",
+  "bento-sort.notice.cancelled": "Sort cancelled"
+}

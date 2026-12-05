@@ -1,0 +1,12 @@
+{
+  "key.category.bento-sort.sorting": "方格整理",
+  "key.bento-sort.sort": "整理整个容器",
+  "key.bento-sort.sort-strip": "整理指针所在区域",
+  "bento-sort.notice.already-arranged": "已经是整理好的状态",
+  "bento-sort.notice.does-not-fit": "装不下：需要 %s 个区域，只有 %s 个",
+  "bento-sort.notice.cannot-rearrange": "这个容器无法重新排列",
+  "bento-sort.notice.cursor-busy": "先把光标上的物品放下",
+  "bento-sort.notice.no-strip": "把指针放在一个槽位上，以整理它所在的区域",
+  "bento-sort.notice.no-grid": "这些槽位拼不成方格",
+  "bento-sort.notice.cancelled": "整理已取消"
+}

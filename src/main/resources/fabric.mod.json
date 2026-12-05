@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "bento-sort",
+  "name": "Bento Sort",
+  "version": "${version}",
+  "description": "Arranges a container into three-cell regions so an item never drifts to the other side of a row.",
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "io.github.eykettle.bentosort.client.BentoSortClient"
+    ]
+  },
+  "depends": {
+    "minecraft": "~26.3",
+    "fabricloader": ">=0.20.1",
+    "fabric-api": "*"
+  }
+}

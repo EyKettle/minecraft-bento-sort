@@ -38,5 +38,6 @@
   "bento-sort.config.compact": "Compacting",
   "bento-sort.config.compact.tooltip.auto": "Auto: fold only when the container would otherwise not fit.",
   "bento-sort.config.compact.tooltip.family": "Family: fold a family into shared regions even when there is room, so a family reads as one block.",
-  "bento-sort.config.compact.tooltip.all": "All: fold tag groups even when there is room, for the densest legible layout."
+  "bento-sort.config.compact.tooltip.all": "All: fold tag groups even when there is room, for the densest legible layout.",
+  "bento-sort.notice.not-storage": "That screen holds a task, not storage; nothing was rearranged"
 }

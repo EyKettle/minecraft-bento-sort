@@ -81,6 +81,7 @@ final class ScreenHooks {
                 return;
             }
             Notice panelNotice = new Notice();
+            notice = panelNotice;
             reportStartUpProblems(panelNotice);
             ScreenEvents.afterForeground(screen).register(
                     (drawn, graphics, mouseX, mouseY, tickDelta) ->
@@ -88,6 +89,7 @@ final class ScreenHooks {
             ScreenKeyboardEvents.afterKeyPress(screen).register(
                     (pressed, event) -> onKeyPressed(client, containerScreen, panelNotice, event));
             ScreenEvents.remove(screen).register(removed -> {
+                notice = null;
                 panelNotice.clear();
                 run = null;
                 settle = null;
@@ -147,7 +149,14 @@ final class ScreenHooks {
 
     /** Decides what the press asks for and either shows a notice or starts a run. */
     private static void start(Minecraft client, AbstractContainerScreen<?> screen, boolean strip) {
+        if (notice == null) {
+            return;
+        }
         AbstractContainerMenu menu = screen.getMenu();
+        if (!MenuKinds.sortable(menu)) {
+            notice.show(new SortMessages.Message("bento-sort.notice.not-storage"));
+            return;
+        }
         MenuReader.MenuView view = MenuReader.describe(menu, client.player);
         Optional<SortableArea> chosen = SortableArea.of(
                 view.slots(), hoveredIndex(screen), view.playerContainer());

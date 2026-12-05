@@ -90,6 +90,35 @@ public final class LayoutPlanner {
     }
 
     /**
+     * Lays out one strip's worth of contents as if that strip were the whole
+     * container.
+     *
+     * <p>Laid out along a container one row tall, several stacks share the strip
+     * instead of each demanding one of its own. Contents needing more cells than
+     * the strip has come back empty rather than spilling into a neighbour the
+     * player did not point at.
+     *
+     * @param cellCount how many cells the strip being sorted has
+     */
+    public Optional<SlotTarget> targetWithin(int cellCount, List<ItemStackSpec> contents) {
+        if (cellCount < 1) {
+            return Optional.empty();
+        }
+        RegionLayout strip = RegionLayout.of(new ContainerShape(cellCount, 1));
+        CompressionLevel level = CompressionLevel.SEPARATE;
+        while (true) {
+            Placement attempt = Placement.place(strip, group(contents, level));
+            if (attempt.fits()) {
+                return Optional.of(SlotTarget.from(attempt));
+            }
+            if (level.isLast()) {
+                return Optional.empty();
+            }
+            level = level.next();
+        }
+    }
+
+    /**
      * Groups the contents at one compression level, in family order.
      *
      * <p>At {@link CompressionLevel#SEPARATE} each item type is its own group. At

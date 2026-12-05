@@ -18,12 +18,14 @@ public final class Placement {
     private final RegionLayout layout;
     private final List<RegionContent> contents;
     private final List<String> unplacedGroups;
+    private final int regionsNeeded;
 
     private Placement(RegionLayout layout, List<RegionContent> contents,
-            List<String> unplacedGroups) {
+            List<String> unplacedGroups, int regionsNeeded) {
         this.layout = layout;
         this.contents = List.copyOf(contents);
         this.unplacedGroups = List.copyOf(unplacedGroups);
+        this.regionsNeeded = regionsNeeded;
     }
 
     /**
@@ -41,26 +43,39 @@ public final class Placement {
 
         List<String> unplaced = new ArrayList<>();
         int cursor = 0;
+        int needed = 0;
         for (StackGroup group : groups) {
-            if (cursor >= layout.regionCount()) {
-                unplaced.add(group.key());
-                continue;
-            }
             List<CellFill> pending = flatten(group);
             int next = 0;
-            while (next < pending.size() && cursor < layout.regionCount()) {
-                Region region = layout.region(cursor);
-                int take = Math.min(region.cellCount(), pending.size() - next);
-                List<CellFill> slice = List.copyOf(pending.subList(next, next + take));
-                contents.set(cursor, new RegionContent(region, slice));
+            boolean spilled = false;
+            while (next < pending.size()) {
+                int regionCells = cursor < layout.regionCount()
+                        ? layout.region(cursor).cellCount()
+                        : lastRegionCells(layout);
+                int take = Math.min(regionCells, pending.size() - next);
+                if (cursor < layout.regionCount()) {
+                    contents.set(cursor, new RegionContent(
+                            layout.region(cursor), List.copyOf(pending.subList(next, next + take))));
+                } else {
+                    spilled = true;
+                }
                 next += take;
                 cursor++;
+                needed++;
             }
-            if (next < pending.size()) {
+            if (spilled) {
                 unplaced.add(group.key());
             }
         }
-        return new Placement(layout, contents, unplaced);
+        return new Placement(layout, contents, unplaced, needed);
+    }
+
+    /**
+     * The width a region past the end of the layout would have had, so a report of
+     * how many regions the contents want still counts in the container's own unit.
+     */
+    private static int lastRegionCells(RegionLayout layout) {
+        return layout.regionCount() == 0 ? 1 : layout.region(layout.regionCount() - 1).cellCount();
     }
 
     private static List<CellFill> flatten(StackGroup group) {
@@ -96,5 +111,17 @@ public final class Placement {
     /** Number of regions actually holding something. */
     public int occupiedRegionCount() {
         return (int) contents.stream().filter(content -> !content.isEmpty()).count();
+    }
+
+    /**
+     * How many regions the contents ask for, whether or not the container has them.
+     *
+     * <p>This is the number a player needs to see when the container is too small:
+     * it is counted in whole regions at the level this placement was made, so it
+     * says how much more room the contents want rather than how many cells are in
+     * the wrong place.
+     */
+    public int regionsNeeded() {
+        return regionsNeeded;
     }
 }

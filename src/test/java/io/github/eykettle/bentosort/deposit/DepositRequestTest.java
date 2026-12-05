@@ -31,31 +31,21 @@ class DepositRequestTest {
     }
 
     @Test
-    void aRequestInsideTheContainerIsAccepted() {
-        assertTrue(new DepositRequest(3, 0, List.of(1, 2, 5)).fitsInside(27));
+    void aRequestThatNamesTargetsSaysSo() {
+        assertTrue(new DepositRequest(3, 0, List.of(1, 2, 5)).hasTargets());
+        assertFalse(new DepositRequest(3, 0, List.of()).hasTargets());
     }
 
     @Test
-    void aCellPastTheContainersEndIsRefused() {
-        assertFalse(new DepositRequest(3, 0, List.of(27)).fitsInside(27),
-                "cell 27 is the first cell of the player's inventory, not the container");
-        assertFalse(new DepositRequest(3, 0, List.of(0, 99)).fitsInside(27),
-                "one bad cell is enough to refuse the whole request");
+    void aRequestThatNamesTheSameSlotTwiceIsDetected() {
+        assertTrue(new DepositRequest(3, 0, List.of(1, 1)).repeatsATarget(),
+                "a doubled target would be counted twice when deciding how much room there is");
+        assertFalse(new DepositRequest(3, 0, List.of(1, 2)).repeatsATarget());
     }
 
     @Test
-    void aStackFromOutsideTheContainerIsRefused() {
-        assertFalse(new DepositRequest(3, 30, List.of(0)).fitsInside(27),
-                "a withdrawal is not a deposit, and the server should not move it");
-    }
-
-    @Test
-    void aRequestWithNoTargetIsRefused() {
-        assertFalse(new DepositRequest(3, 0, List.of()).fitsInside(27));
-    }
-
-    @Test
-    void aContainerWithNoSlotsAcceptsNothing() {
-        assertFalse(new DepositRequest(3, 0, List.of(0)).fitsInside(0));
+    void aRequestThatTargetsTheStacksOwnSlotIsDetected() {
+        assertTrue(new DepositRequest(3, 4, List.of(4)).targetsItsSource());
+        assertFalse(new DepositRequest(3, 4, List.of(5)).targetsItsSource());
     }
 }

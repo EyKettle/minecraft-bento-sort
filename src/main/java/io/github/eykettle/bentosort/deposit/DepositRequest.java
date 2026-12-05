@@ -3,42 +3,43 @@ package io.github.eykettle.bentosort.deposit;
 import java.util.List;
 
 /**
- * Where one deposit should go, as the client asks for it and the server checks it.
+ * A client asking the server to put a stack where the layout says it belongs.
  *
- * <p>The cells are given in the order to try them, and are positions inside the
- * container's own slot range, not menu slot ids: the menu's slot numbering depends on
- * how many slots the player's inventory contributes, which the server and the client
- * agree on only because they built the same menu. A container-relative cell is the
- * same number on both sides for the reason the layout is computed in it.
+ * <p>Slots are named by their menu slot id, which is the number both sides already
+ * agree on because they built the same menu. The server does not take the client's
+ * word for which of those belong to the container: it re-derives that from the menu
+ * itself, so a request naming a player-inventory slot is refused rather than obeyed.
  *
- * @param containerId the menu the player has open, which the server re-checks
- * @param fromCell    where the stack is now, inside the same container
- * @param toCells     the cells to try, in order
+ * @param containerId the menu the client believes is open, re-checked on receipt
+ * @param fromSlot    the menu slot holding the stack
+ * @param toSlots     the menu slots to fill, in order
  */
-public record DepositRequest(int containerId, int fromCell, List<Integer> toCells) {
+public record DepositRequest(int containerId, int fromSlot, List<Integer> toSlots) {
 
     public DepositRequest {
-        if (fromCell < 0) {
-            throw new IllegalArgumentException("fromCell must not be negative, was " + fromCell);
+        if (fromSlot < 0) {
+            throw new IllegalArgumentException("fromSlot must not be negative, was " + fromSlot);
         }
-        toCells = List.copyOf(toCells);
-        for (int cell : toCells) {
-            if (cell < 0) {
-                throw new IllegalArgumentException("a target cell must not be negative, was " + cell);
+        toSlots = List.copyOf(toSlots);
+        for (int slot : toSlots) {
+            if (slot < 0) {
+                throw new IllegalArgumentException("a target slot must not be negative, was " + slot);
             }
         }
     }
 
-    /** The same request, kept only when every cell lies inside a container of this size. */
-    public boolean fitsInside(int containerSize) {
-        if (containerSize < 1 || fromCell >= containerSize) {
-            return false;
-        }
-        for (int cell : toCells) {
-            if (cell >= containerSize) {
-                return false;
-            }
-        }
-        return !toCells.isEmpty();
+    /** Whether this request names any cell at all; one that names none moves nothing. */
+    public boolean hasTargets() {
+        return !toSlots.isEmpty();
+    }
+
+    /** Whether this request names the same slot twice, which would double-count room. */
+    public boolean repeatsATarget() {
+        return toSlots.stream().distinct().count() != toSlots.size();
+    }
+
+    /** Whether the stack's own slot is among the targets, which asks for nothing. */
+    public boolean targetsItsSource() {
+        return toSlots.contains(fromSlot);
     }
 }

@@ -1,0 +1,11 @@
+accessWidener	v2	official
+
+# The container panel's drawn origin and the slot the pointer is over are both
+# protected, and neither a strip press nor a notice drawn over the panel can be
+# placed without them. Widening the modifiers is the whole change: no bytecode is
+# moved, so nothing here depends on how the game's own methods are written.
+accessible	field	net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	leftPos	I
+accessible	field	net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	topPos	I
+accessible	field	net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	imageWidth	I
+accessible	field	net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	imageHeight	I
+accessible	field	net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	hoveredSlot	Lnet/minecraft/world/inventory/Slot;

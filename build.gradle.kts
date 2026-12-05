@@ -17,6 +17,8 @@ repositories {
 loom {
     splitEnvironmentSourceSets()
 
+    accessWidenerPath.set(file("src/main/resources/bento-sort.accesswidener"))
+
     mods {
         register("bento-sort") {
             sourceSet(sourceSets.main.get())

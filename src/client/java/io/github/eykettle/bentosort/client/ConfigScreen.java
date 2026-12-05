@@ -49,9 +49,9 @@ final class ConfigScreen {
                         RegionWidthPolicy.class,
                         current.widthPolicy())
                 .setDefaultValue(() -> RegionWidthPolicy.GREEDY)
-                .setTooltip(
-                        Component.translatable("bento-sort.config.width-policy.tooltip.greedy"),
-                        Component.translatable("bento-sort.config.width-policy.tooltip.even"))
+                .setEnumNameProvider(Choices::labelOf)
+                .setTooltip(Choices.helpFor(
+                        RegionWidthPolicy.values(), "bento-sort.config.width-policy.tooltip."))
                 .setSaveConsumer(policy -> chosen[0] = policy)
                 .build());
 
@@ -62,9 +62,9 @@ final class ConfigScreen {
                         ClickPace.class,
                         current.pace())
                 .setDefaultValue(() -> ClickPace.INSTANT)
-                .setTooltip(
-                        Component.translatable("bento-sort.config.pace.tooltip.instant"),
-                        Component.translatable("bento-sort.config.pace.tooltip.paced"))
+                .setEnumNameProvider(Choices::labelOf)
+                .setTooltip(Choices.helpFor(
+                        ClickPace.values(), "bento-sort.config.pace.tooltip."))
                 .setSaveConsumer(chosenPace -> pace[0] = chosenPace)
                 .build());
 
@@ -75,10 +75,9 @@ final class ConfigScreen {
                         CompactMode.class,
                         current.compact())
                 .setDefaultValue(() -> CompactMode.AUTO)
-                .setTooltip(
-                        Component.translatable("bento-sort.config.compact.tooltip.auto"),
-                        Component.translatable("bento-sort.config.compact.tooltip.family"),
-                        Component.translatable("bento-sort.config.compact.tooltip.all"))
+                .setEnumNameProvider(Choices::labelOf)
+                .setTooltip(Choices.helpFor(
+                        CompactMode.values(), "bento-sort.config.compact.tooltip."))
                 .setSaveConsumer(chosenMode -> compact[0] = chosenMode)
                 .build());
 

@@ -9,5 +9,16 @@
   "bento-sort.notice.no-strip": "把指针放在一个槽位上，以整理它所在的区域",
   "bento-sort.notice.no-grid": "这些槽位拼不成方格",
   "bento-sort.notice.cancelled": "整理已取消",
-  "bento-sort.notice.config-problem": "配置未能完整读取：%s"
+  "bento-sort.notice.config-problem": "配置未能完整读取：%s",
+  "bento-sort.command.unknown-policy": "未知的宽度策略「%s」，可用的是 %s",
+  "bento-sort.command.width-set": "宽度策略已设为 %s",
+  "bento-sort.command.no-families": "没有配置任何系列",
+  "bento-sort.command.family-line": "%s. %s：%s",
+  "bento-sort.command.family-exists": "系列「%s」已经在列表里了",
+  "bento-sort.command.family-added": "系列「%s」已加入，位于第 %s 位",
+  "bento-sort.command.family-removed": "系列「%s」已移除",
+  "bento-sort.command.no-such-family": "没有名为「%s」的系列",
+  "bento-sort.command.member-exists": "「%s」已经是「%s」的成员",
+  "bento-sort.command.member-added": "「%s」已加入系列「%s」",
+  "bento-sort.command.reloaded": "配置已重新读取"
 }

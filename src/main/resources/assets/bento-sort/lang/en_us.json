@@ -9,5 +9,16 @@
   "bento-sort.notice.no-strip": "Point at a slot to sort its strip",
   "bento-sort.notice.no-grid": "These slots do not form a grid",
   "bento-sort.notice.cancelled": "Sort cancelled",
-  "bento-sort.notice.config-problem": "Config not fully read: %s"
+  "bento-sort.notice.config-problem": "Config not fully read: %s",
+  "bento-sort.command.unknown-policy": "Unknown width policy \"%s\"; the known ones are %s",
+  "bento-sort.command.width-set": "Width policy set to %s",
+  "bento-sort.command.no-families": "No families are configured",
+  "bento-sort.command.family-line": "%s. %s: %s",
+  "bento-sort.command.family-exists": "Family \"%s\" is already listed",
+  "bento-sort.command.family-added": "Family \"%s\" added at position %s",
+  "bento-sort.command.family-removed": "Family \"%s\" removed",
+  "bento-sort.command.no-such-family": "No family is named \"%s\"",
+  "bento-sort.command.member-exists": "\"%s\" is already a member of \"%s\"",
+  "bento-sort.command.member-added": "\"%s\" added to family \"%s\"",
+  "bento-sort.command.reloaded": "Configuration reloaded"
 }

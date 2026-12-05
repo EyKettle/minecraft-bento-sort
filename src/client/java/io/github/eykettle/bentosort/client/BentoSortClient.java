@@ -44,6 +44,7 @@ public final class BentoSortClient implements ClientModInitializer {
                 category));
         ScreenHooks.install();
         ScreenHooks.loadConfig();
+        Commands.register();
     }
 
     /**

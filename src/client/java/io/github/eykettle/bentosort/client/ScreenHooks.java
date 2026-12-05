@@ -4,7 +4,6 @@ import io.github.eykettle.bentosort.click.Click;
 import io.github.eykettle.bentosort.click.ClickButton;
 import io.github.eykettle.bentosort.click.SettleDetector;
 import io.github.eykettle.bentosort.family.StackKey;
-import io.github.eykettle.bentosort.plan.LayoutSettings;
 import io.github.eykettle.bentosort.plan.SlotTarget;
 import io.github.eykettle.bentosort.plan.SortMessages;
 import io.github.eykettle.bentosort.plan.SortRun;
@@ -56,9 +55,6 @@ final class ScreenHooks {
 
     private static SortableArea area;
 
-    /** The layout settings every sort uses, read from the configuration file. */
-    private static LayoutSettings settings = LayoutSettings.defaults();
-
     /**
      * Reads the player's configuration once, at client start.
      *
@@ -68,7 +64,6 @@ final class ScreenHooks {
      */
     static void loadConfig() {
         List<String> problems = ModConfig.load();
-        settings = ModConfig.settings();
         if (!problems.isEmpty()) {
             startUpProblems = problems;
         }
@@ -164,7 +159,8 @@ final class ScreenHooks {
         int hoveredCell = HoveredSlot.cellOf(area.slots(), HoveredSlot.hoveredOf(screen));
         boolean cursorBusy = !menu.getCarried().isEmpty();
 
-        SortRun.Start start = SortRun.press(cells, area, hoveredCell, !strip, settings,
+        SortRun.Start start = SortRun.press(cells, area, hoveredCell, !strip,
+                ModConfig.settings(),
                 stack -> maxStackSizeOf(stack, menu, area), containerId, cursorBusy);
         if (start instanceof SortRun.Start.Stopped stopped) {
             notice.show(stopped.message());

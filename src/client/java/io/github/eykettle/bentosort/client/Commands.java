@@ -1,0 +1,189 @@
+package io.github.eykettle.bentosort.client;
+
+import com.mojang.brigadier.arguments.StringArgumentType;
+import io.github.eykettle.bentosort.config.LayoutConfig;
+import io.github.eykettle.bentosort.family.FamilyId;
+import io.github.eykettle.bentosort.family.ItemId;
+import io.github.eykettle.bentosort.layout.RegionWidthPolicy;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
+import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
+import net.minecraft.network.chat.Component;
+
+/**
+ * The commands that change a layout configuration.
+ *
+ * <p>A family list is a table, and a table does not fit on a screen built out of
+ * sliders. So the two kinds of setting are changed by two means: a value that is one
+ * of a few choices belongs on a config screen, and a list of families belongs in a
+ * command that names one family at a time and in order.
+ *
+ * <p>Every command reports what it changed. A player who adds a family and reads
+ * nothing back cannot tell whether they typed the id the game agreed with, and the
+ * next thing they do is open the JSON to check.
+ */
+final class Commands {
+
+    private Commands() {
+    }
+
+    static void register() {
+        ClientCommandRegistrationCallback.EVENT.register((dispatcher, context) ->
+                dispatcher.register(ClientCommands.literal("bentosort")
+                        .then(ClientCommands.literal("width")
+                                .then(ClientCommands.argument("policy", StringArgumentType.word())
+                                        .executes(ctx -> setWidth(
+                                                ctx.getSource(),
+                                                StringArgumentType.getString(ctx, "policy")))))
+                        .then(ClientCommands.literal("family")
+                                .then(ClientCommands.literal("list")
+                                        .executes(ctx -> listFamilies(ctx.getSource())))
+                                .then(ClientCommands.literal("add")
+                                        .then(ClientCommands.argument("id", StringArgumentType.word())
+                                                .executes(ctx -> addFamily(ctx.getSource(),
+                                                        StringArgumentType.getString(ctx, "id")))))
+                                .then(ClientCommands.literal("remove")
+                                        .then(ClientCommands.argument("id", StringArgumentType.word())
+                                                .executes(ctx -> removeFamily(ctx.getSource(),
+                                                        StringArgumentType.getString(ctx, "id")))))
+                                .then(ClientCommands.literal("member")
+                                        .then(ClientCommands.argument("id",
+                                                        StringArgumentType.word())
+                                                .then(ClientCommands.argument("member",
+                                                                StringArgumentType.greedyString())
+                                                        .executes(ctx -> addMember(ctx.getSource(),
+                                                                StringArgumentType.getString(
+                                                                        ctx, "id"),
+                                                                StringArgumentType.getString(
+                                                                        ctx, "member")))))))
+                        .then(ClientCommands.literal("reload")
+                                .executes(ctx -> reload(ctx.getSource())))));
+    }
+
+    private static int setWidth(FabricClientCommandSource source, String written) {
+        RegionWidthPolicy policy;
+        try {
+            policy = RegionWidthPolicy.valueOf(written.toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            source.sendError(Component.translatable("bento-sort.command.unknown-policy", written,
+                    RegionWidthPolicy.GREEDY + ", " + RegionWidthPolicy.EVEN));
+            return 0;
+        }
+        LayoutConfig config = ModConfig.current();
+        ModConfig.replace(new LayoutConfig(policy, config.resolveByTag(), config.resolveByTable(),
+                config.resolveByName(), config.tagPrefixes(), config.families()));
+        source.sendFeedback(Component.translatable("bento-sort.command.width-set", policy.name()));
+        return 1;
+    }
+
+    private static int listFamilies(FabricClientCommandSource source) {
+        List<LayoutConfig.FamilyEntry> families = ModConfig.current().families();
+        if (families.isEmpty()) {
+            source.sendFeedback(Component.translatable("bento-sort.command.no-families"));
+            return 0;
+        }
+        for (int index = 0; index < families.size(); index++) {
+            LayoutConfig.FamilyEntry family = families.get(index);
+            List<String> members = new ArrayList<>();
+            family.tagMembers().forEach(tag -> members.add("#" + tag));
+            family.itemMembers().forEach(item -> members.add(item.toString()));
+            source.sendFeedback(Component.translatable("bento-sort.command.family-line",
+                    index + 1, family.id().value(), String.join(", ", members)));
+        }
+        return families.size();
+    }
+
+    private static int addFamily(FabricClientCommandSource source, String id) {
+        LayoutConfig config = ModConfig.current();
+        for (LayoutConfig.FamilyEntry existing : config.families()) {
+            if (existing.id().value().equals(id)) {
+                source.sendError(Component.translatable("bento-sort.command.family-exists", id));
+                return 0;
+            }
+        }
+        List<LayoutConfig.FamilyEntry> families = new ArrayList<>(config.families());
+        families.add(new LayoutConfig.FamilyEntry(FamilyId.of(id), List.of(), List.of()));
+        ModConfig.replace(new LayoutConfig(config.widthPolicy(), config.resolveByTag(),
+                config.resolveByTable(), config.resolveByName(), config.tagPrefixes(), families));
+        source.sendFeedback(Component.translatable("bento-sort.command.family-added", id,
+                families.size()));
+        return 1;
+    }
+
+    private static int removeFamily(FabricClientCommandSource source, String id) {
+        LayoutConfig config = ModConfig.current();
+        List<LayoutConfig.FamilyEntry> families = new ArrayList<>(config.families());
+        boolean removed = families.removeIf(family -> family.id().value().equals(id));
+        if (!removed) {
+            source.sendError(Component.translatable("bento-sort.command.no-such-family", id));
+            return 0;
+        }
+        ModConfig.replace(new LayoutConfig(config.widthPolicy(), config.resolveByTag(),
+                config.resolveByTable(), config.resolveByName(), config.tagPrefixes(), families));
+        source.sendFeedback(Component.translatable("bento-sort.command.family-removed", id));
+        return 1;
+    }
+
+    /**
+     * Adds one member to a family.
+     *
+     * <p>A member written with a leading {@code #} is a tag and anything else is an
+     * item, so a player writes the same notation here as in the file. Adding a
+     * member a family already holds is reported rather than silently repeated,
+     * because a repeated member would claim the same item twice and the order it
+     * claims would then be down to which copy came first.
+     */
+    private static int addMember(FabricClientCommandSource source, String id, String member) {
+        LayoutConfig config = ModConfig.current();
+        List<LayoutConfig.FamilyEntry> families = new ArrayList<>(config.families());
+        for (int index = 0; index < families.size(); index++) {
+            LayoutConfig.FamilyEntry family = families.get(index);
+            if (!family.id().value().equals(id)) {
+                continue;
+            }
+            if (family.tagMembers().contains(stripHash(member))
+                    || family.itemMembers().contains(ItemId.parse(member))) {
+                source.sendError(Component.translatable("bento-sort.command.member-exists",
+                        member, id));
+                return 0;
+            }
+            families.set(index, LayoutConfig.FamilyEntry.of(family.id(),
+                    appended(family, member)));
+            ModConfig.replace(new LayoutConfig(config.widthPolicy(), config.resolveByTag(),
+                    config.resolveByTable(), config.resolveByName(), config.tagPrefixes(),
+                    families));
+            source.sendFeedback(Component.translatable("bento-sort.command.member-added",
+                    member, id));
+            return 1;
+        }
+        source.sendError(Component.translatable("bento-sort.command.no-such-family", id));
+        return 0;
+    }
+
+    private static List<String> appended(LayoutConfig.FamilyEntry family, String member) {
+        List<String> members = new ArrayList<>();
+        family.tagMembers().forEach(tag -> members.add("#" + tag));
+        family.itemMembers().forEach(item -> members.add(item.toString()));
+        members.add(member);
+        return members;
+    }
+
+    private static String stripHash(String member) {
+        return member.startsWith("#") ? member.substring(1) : member;
+    }
+
+    private static int reload(FabricClientCommandSource source) {
+        List<String> problems = ModConfig.load();
+        if (problems.isEmpty()) {
+            source.sendFeedback(Component.translatable("bento-sort.command.reloaded"));
+            return 1;
+        }
+        for (String problem : problems) {
+            source.sendError(Component.literal(problem));
+        }
+        return problems.size();
+    }
+}

@@ -1,0 +1,212 @@
+package io.github.eykettle.bentosort.click;
+
+import io.github.eykettle.bentosort.family.ItemId;
+import io.github.eykettle.bentosort.plan.SlotTarget;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.ToIntFunction;
+
+/**
+ * What a container and the player's cursor hold, under the click rules the game
+ * applies when both are on screen.
+ *
+ * <p>The cursor is the only place a stack can rest between two clicks. Every
+ * rearrangement the mod performs is therefore a walk over this model: pick a
+ * stack up, put it down where it belongs, carry what that displaced onward. A
+ * plan that is checked here is checked against the same rules the server
+ * applies, so a plan that ends at the target here ends at the target in game.
+ *
+ * <p>Only the primary and secondary pickup clicks are modelled, because they are
+ * the only ones a sort needs: every other click in the game moves a stack
+ * somewhere the player did not point at.
+ */
+public final class CursorInventory {
+
+    private final ItemId[] items;
+    private final int[] counts;
+    private final ToIntFunction<ItemId> maxStackSizeOf;
+    private ItemId carriedItem;
+    private int carriedCount;
+
+    private CursorInventory(int cellCount, ToIntFunction<ItemId> maxStackSizeOf) {
+        this.items = new ItemId[cellCount];
+        this.counts = new int[cellCount];
+        this.maxStackSizeOf = maxStackSizeOf;
+    }
+
+    /** A model of a container holding the given cells, with an empty cursor. */
+    public static CursorInventory holding(List<SlotTarget.SlotState> cells,
+            ToIntFunction<ItemId> maxStackSizeOf) {
+        CursorInventory inventory = new CursorInventory(cells.size(), maxStackSizeOf);
+        for (int cell = 0; cell < cells.size(); cell++) {
+            SlotTarget.SlotState state = cells.get(cell);
+            inventory.items[cell] = state.item();
+            inventory.counts[cell] = state.count();
+        }
+        return inventory;
+    }
+
+    public int size() {
+        return items.length;
+    }
+
+    public ItemId itemAt(int cell) {
+        return items[cell];
+    }
+
+    public int countAt(int cell) {
+        return counts[cell];
+    }
+
+    public SlotTarget.SlotState at(int cell) {
+        return items[cell] == null
+                ? SlotTarget.SlotState.EMPTY
+                : new SlotTarget.SlotState(items[cell], counts[cell]);
+    }
+
+    /** A copy of the container's contents, cursor excluded. */
+    public List<SlotTarget.SlotState> cells() {
+        List<SlotTarget.SlotState> snapshot = new ArrayList<>(items.length);
+        for (int cell = 0; cell < items.length; cell++) {
+            snapshot.add(at(cell));
+        }
+        return List.copyOf(snapshot);
+    }
+
+    public ItemId carriedItem() {
+        return carriedItem;
+    }
+
+    public int carriedCount() {
+        return carriedCount;
+    }
+
+    /** Applies one planned click under the same rules the game applies. */
+    public void apply(Click click) {
+        if (click.button() == ClickButton.LEFT) {
+            leftClick(click.cell());
+        } else {
+            rightClick(click.cell());
+        }
+    }
+
+    public void leftClick(int cell) {
+        requireCell(cell);
+        if (carriedItem == null) {
+            takeWholeCell(cell);
+            return;
+        }
+        if (items[cell] == null) {
+            putWholeCarriedDown(cell);
+            return;
+        }
+        if (!items[cell].equals(carriedItem)) {
+            swapWithCell(cell);
+            return;
+        }
+        mergeIntoCell(cell);
+    }
+
+    /**
+     * The secondary click: takes half a stack, or puts exactly one item down. A
+     * sort uses it to leave a counted amount behind and carry the rest onward,
+     * which the primary click cannot do because it always moves a whole stack.
+     */
+    public void rightClick(int cell) {
+        requireCell(cell);
+        if (carriedItem == null) {
+            if (items[cell] == null) {
+                return;
+            }
+            int half = (counts[cell] + 1) / 2;
+            carriedItem = items[cell];
+            carriedCount = half;
+            counts[cell] -= half;
+            if (counts[cell] == 0) {
+                items[cell] = null;
+            }
+            return;
+        }
+        if (items[cell] == null) {
+            items[cell] = carriedItem;
+            counts[cell] = 1;
+            carriedCount--;
+            clearCarriedIfSpent();
+            return;
+        }
+        if (!items[cell].equals(carriedItem) || counts[cell] >= maxStackSizeOf.applyAsInt(items[cell])) {
+            return;
+        }
+        counts[cell]++;
+        carriedCount--;
+        clearCarriedIfSpent();
+    }
+
+    private void takeWholeCell(int cell) {
+        if (items[cell] == null) {
+            return;
+        }
+        carriedItem = items[cell];
+        carriedCount = counts[cell];
+        items[cell] = null;
+        counts[cell] = 0;
+    }
+
+    private void putWholeCarriedDown(int cell) {
+        items[cell] = carriedItem;
+        counts[cell] = carriedCount;
+        carriedItem = null;
+        carriedCount = 0;
+    }
+
+    private void swapWithCell(int cell) {
+        ItemId cellItem = items[cell];
+        int cellCount = counts[cell];
+        items[cell] = carriedItem;
+        counts[cell] = carriedCount;
+        carriedItem = cellItem;
+        carriedCount = cellCount;
+    }
+
+    private void mergeIntoCell(int cell) {
+        int max = maxStackSizeOf.applyAsInt(items[cell]);
+        int room = max - counts[cell];
+        int moved = Math.min(room, carriedCount);
+        counts[cell] += moved;
+        carriedCount -= moved;
+        clearCarriedIfSpent();
+    }
+
+    private void clearCarriedIfSpent() {
+        if (carriedCount == 0) {
+            carriedItem = null;
+        }
+    }
+
+    private void requireCell(int cell) {
+        if (cell < 0 || cell >= items.length) {
+            throw new IndexOutOfBoundsException(
+                    "cell " + cell + " outside 0.." + (items.length - 1));
+        }
+    }
+
+    /** Whether this container and its cursor now hold exactly the target. */
+    public boolean matches(SlotTarget target) {
+        if (carriedItem != null) {
+            return false;
+        }
+        for (int cell = 0; cell < items.length; cell++) {
+            SlotTarget.SlotState want = target.at(cell);
+            if (want.isOccupied() != (items[cell] != null)) {
+                return false;
+            }
+            if (items[cell] != null && !items[cell].equals(want.item())) {
+                return false;
+            }
+            if (counts[cell] != want.count()) {
+                return false;
+            }
+        }
+        return true;
+    }
+}

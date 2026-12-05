@@ -49,6 +49,23 @@ public final class SlotTarget {
         return new SlotTarget(width, height, cells);
     }
 
+    /**
+     * A target stated cell by cell, for callers that already know the contents
+     * they want and need no layout to derive them.
+     *
+     * @param width how many cells make one row; the cell count must divide by it
+     */
+    public static SlotTarget of(int width, List<SlotState> cells) {
+        if (width < 1) {
+            throw new IllegalArgumentException("width must be at least 1, was " + width);
+        }
+        if (cells.isEmpty() || cells.size() % width != 0) {
+            throw new IllegalArgumentException(
+                    cells.size() + " cells do not divide into rows of " + width);
+        }
+        return new SlotTarget(width, cells.size() / width, cells);
+    }
+
     public int width() {
         return width;
     }

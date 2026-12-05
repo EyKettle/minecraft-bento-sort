@@ -1,10 +1,16 @@
 plugins {
-    id("net.fabricmc.fabric-loom") version "1.19-SNAPSHOT"
+    id("net.fabricmc.fabric-loom") version "1.19.7"
     `java-library`
 }
 
 group = "io.github.eykettle"
-version = "0.1.0"
+
+val modVersion = providers.gradleProperty("mod_version").orNull
+    ?: throw GradleException("mod_version is required; set it in gradle.properties")
+val minecraftVersion = providers.gradleProperty("minecraft_version").orNull
+    ?: throw GradleException("minecraft_version is required")
+
+version = "${modVersion}+${minecraftVersion}"
 
 base {
     archivesName = "bento-sort"
@@ -76,5 +82,66 @@ tasks.test {
     useJUnitPlatform()
     testLogging {
         events("passed", "skipped", "failed")
+    }
+}
+
+/**
+ * The section of CHANGELOG.md for one release, for a release note to quote.
+ *
+ * <p>The heading is looked for as a whole line rather than with substringAfter, so a
+ * missing heading fails instead of quietly returning the file. The date after the
+ * version is allowed but not required, because a date alone must not pass the
+ * check that follows: an empty section is a release note that says nothing.
+ */
+fun changelogFor(releaseVersion: String): String {
+    val lines = rootProject.file("CHANGELOG.md").readLines()
+    val heading = "## [$releaseVersion]"
+    val start = lines.indexOfFirst { it == heading || it.startsWith("$heading ") }
+    check(start >= 0) { "CHANGELOG.md is missing heading: $heading" }
+    val section = lines.drop(start + 1)
+        .takeWhile { !it.startsWith("## [") }
+        .joinToString("\n")
+        .trim()
+    check(section.isNotBlank()) { "CHANGELOG.md section is empty: $heading" }
+    return section
+}
+
+/**
+ * Refuses a tag that disagrees with the project's own version.
+ *
+ * <p>The tag is checked against mod_version rather than overriding it. A tag that
+ * wins over the project would build an artifact labelled with a version no commit
+ * ever held, and the mismatch that caused it would never be seen.
+ */
+tasks.register("verifyReleaseVersion") {
+    group = "verification"
+    description = "Checks that the release tag matches mod_version and has a changelog."
+
+    val modVersionValue = modVersion
+    val tagVersion = providers.gradleProperty("releaseModVersion")
+
+    doLast {
+        val tagged = tagVersion.orNull
+            ?: error("Pass -PreleaseModVersion=<version from the v<version> tag>")
+        check(tagged == modVersionValue) {
+            "Tag version $tagged does not match mod_version=$modVersionValue"
+        }
+        changelogFor(tagged)
+    }
+}
+
+/** Writes the release note for one version, for a workflow to read. */
+tasks.register("releaseNotes") {
+    group = "publishing"
+    description = "Writes the changelog section for a version to build/release-notes.md."
+
+    val tagVersion = providers.gradleProperty("releaseModVersion")
+
+    doLast {
+        val tagged = tagVersion.orNull
+            ?: error("Pass -PreleaseModVersion=<version from the v<version> tag>")
+        val note = layout.buildDirectory.file("release-notes.md").get().asFile
+        note.parentFile.mkdirs()
+        note.writeText(changelogFor(tagged) + "\n")
     }
 }

@@ -43,5 +43,9 @@
   "bento-sort.command.sort-on-open-on": "已开启：打开容器时自动整理",
   "bento-sort.command.sort-on-open-off": "已关闭：打开容器时自动整理",
   "bento-sort.config.sort-on-open": "打开时整理",
-  "bento-sort.config.sort-on-open.tooltip": "容器打开后整理一次；只整理容器，玩家背包保持原样。"
+  "bento-sort.config.sort-on-open.tooltip": "容器打开后整理一次；只整理容器，玩家背包保持原样。",
+  "bento-sort.config.families": "系列",
+  "bento-sort.config.families.tooltip": "每行一个系列，行的顺序即它们在容器里的顺序：先是系列名，然后 “=”，然后是用逗号分开的标签和物品。以 # 开头的成员是标签。",
+  "bento-sort.config.families.add": "添加一个系列",
+  "bento-sort.config.families.remove": "删除这个系列"
 }

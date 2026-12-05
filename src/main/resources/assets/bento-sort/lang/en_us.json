@@ -43,5 +43,9 @@
   "bento-sort.command.sort-on-open-on": "Sorting on opening a container is now on",
   "bento-sort.command.sort-on-open-off": "Sorting on opening a container is now off",
   "bento-sort.config.sort-on-open": "Sort on open",
-  "bento-sort.config.sort-on-open.tooltip": "Sort a container once, the moment it opens, and only a container: the player's own inventory is left as it was put."
+  "bento-sort.config.sort-on-open.tooltip": "Sort a container once, the moment it opens, and only a container: the player's own inventory is left as it was put.",
+  "bento-sort.config.families": "Families",
+  "bento-sort.config.families.tooltip": "One family per line, in the order they should sit in the container: an id, then \"=\", then the tags and items it claims, separated by commas. A member written with a leading # is a tag.",
+  "bento-sort.config.families.add": "Add a family",
+  "bento-sort.config.families.remove": "Remove this family"
 }

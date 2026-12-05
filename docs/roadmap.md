@@ -3,15 +3,6 @@
 What the mod does not do yet, and what each addition rests on. Order is
 dependency order, not preference.
 
-## Families in the settings screen
-
-Families are edited in Cloth Config rather than only in `bento-sort.json`.
-
-Each family is a subcategory holding one string list of members — the same
-shape the JSON file uses. Cloth Config has no entry for adding an item to a
-list, so members are typed as text. A picker widget would need a GUI component
-of our own; the text list ships first.
-
 ## Managed deposit
 
 With this on, a shift-click lands in the region its item belongs to instead of
@@ -42,6 +33,5 @@ is the truth: nothing in the mod runs on a server.
 
 ## Order
 
-Family editing is independent and needs no server. Managed deposit and
-one-message sorting share the server half, and the environment metadata follows
-them.
+Managed deposit and one-message sorting share the server half, and the
+environment metadata follows them.

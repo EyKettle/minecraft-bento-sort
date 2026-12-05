@@ -1,9 +1,12 @@
 package io.github.eykettle.bentosort.client;
 
 import io.github.eykettle.bentosort.click.ClickPace;
+import io.github.eykettle.bentosort.config.FamilyLines;
 import io.github.eykettle.bentosort.config.LayoutConfig;
 import io.github.eykettle.bentosort.layout.RegionWidthPolicy;
 import io.github.eykettle.bentosort.plan.CompactMode;
+import java.util.ArrayList;
+import java.util.List;
 import me.shedaniel.clothconfig2.api.ConfigBuilder;
 import me.shedaniel.clothconfig2.api.ConfigCategory;
 import me.shedaniel.clothconfig2.api.ConfigEntryBuilder;
@@ -13,11 +16,10 @@ import net.minecraft.network.chat.Component;
 /**
  * The screen that holds the settings a player changes with a click.
  *
- * <p>Only the settings that are a choice from a short list live here. A family list
- * is a table, and a table would become a screen of nested lists that says less than
- * the file it edits; the commands cover it. What is left is three choices — how the
- * width is cut, how fast clicks go out, how tightly a roomy container is packed —
- * which is exactly what a config screen is good at.
+ * <p>A value that is one of a few choices is an entry; a family table is a list of
+ * lines, because Cloth Config's list entry already has the add and remove buttons a
+ * family table needs. Both are edited here, and both go through the same save, so a
+ * player never has to learn a second way to change the mod.
  *
  * <p>This class touches Cloth Config, so nothing may load it until
  * {@link OptionalScreens} has seen that Cloth Config is installed. That is why the
@@ -90,11 +92,36 @@ final class ConfigScreen {
                 .setSaveConsumer(on -> sortOnOpen[0] = on)
                 .build());
 
-        builder.setSavingRunnable(() -> ModConfig.replace(
-                current.withWidthPolicy(chosen[0])
-                        .withPace(pace[0])
-                        .withCompact(compact[0])
-                        .withSortOnOpen(sortOnOpen[0])));
+        List<String>[] familyLines = new List[]{FamilyLines.writeAll(current.families())};
+        general.addEntry(entries
+                .startStrList(
+                        Component.translatable("bento-sort.config.families"),
+                        familyLines[0])
+                .setDefaultValue(List.of())
+                .setExpanded(true)
+                .setAddButtonTooltip(Component.translatable("bento-sort.config.families.add"))
+                .setRemoveButtonTooltip(Component.translatable("bento-sort.config.families.remove"))
+                .setCellErrorSupplier(line -> FamilyLines.problemWith(line)
+                        .map(Component::literal))
+                .setTooltip(Component.translatable("bento-sort.config.families.tooltip"))
+                .setSaveConsumer(lines -> familyLines[0] = List.copyOf(lines))
+                .build());
+
+        builder.setSavingRunnable(() -> {
+            // A line that cannot be read is shown beside itself while it is being
+            // typed, and is dropped here rather than failing the save: the rest of the
+            // table is still what the player arranged, and the same rule the file
+            // reader follows. A line left blank is dropped silently, because Add
+            // produces one.
+            List<LayoutConfig.FamilyEntry> families =
+                    FamilyLines.read(familyLines[0], new ArrayList<>());
+            LayoutConfig next = current.withWidthPolicy(chosen[0])
+                    .withPace(pace[0])
+                    .withCompact(compact[0])
+                    .withSortOnOpen(sortOnOpen[0])
+                    .withFamilies(families);
+            ModConfig.replace(next);
+        });
         return builder.build();
     }
 }

@@ -55,4 +55,31 @@ class ChoicesTest {
         assertEquals("INSTANT", Choices.nameOf(io.github.eykettle.bentosort.click
                 .ClickPace.INSTANT));
     }
+
+    /**
+     * A setting is named in the file, on the screen and in a command, and one setting
+     * reads as one thing only when all three say the same word. The label the screen
+     * shows must therefore carry the setting's own name — the one the file holds and
+     * the command takes as an argument — rather than a synonym chosen for the screen.
+     */
+    @Test
+    void aSettingLabelCarriesTheNameTheFileAndTheCommandUse() {
+        String lang = readLang("en_us.json");
+
+        for (String setting : new String[]{"width-policy", "pace", "compact", "families"}) {
+            String label = jsonValue(lang, "bento-sort.config." + setting);
+            String name = setting.replace("width-policy", "width").replace("-", "");
+            assertTrue(label.toLowerCase(java.util.Locale.ROOT).contains(name),
+                    "the label for " + setting + " should say \"" + name + "\", was \""
+                            + label + "\"");
+        }
+    }
+
+    /** The string a language file holds for one key, for the assertions above. */
+    private static String jsonValue(String lang, String key) {
+        Matcher matcher = Pattern.compile("\"" + Pattern.quote(key) + "\"\\s*:\\s*\"([^\"]*)\"")
+                .matcher(lang);
+        assertTrue(matcher.find(), "the language file should name " + key);
+        return matcher.group(1);
+    }
 }

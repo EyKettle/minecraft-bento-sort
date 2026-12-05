@@ -14,8 +14,8 @@ import java.util.Set;
  *
  * <p>Grouped into one value so a caller hands over one thing: which chain names a
  * family, which order families sit in, which tags are known, which tag prefixes
- * may form a group, how the container's width is cut, and how tightly a container
- * with room to spare is packed. A container shape is not part of it, because the
+ * may form a group, how the container's width is cut, how tightly a container
+ * with room to spare is packed, and whether opening one sorts it. A container shape is not part of it, because the
  * same settings lay out a chest and a hopper the moment a shape arrives.
  */
 public record LayoutSettings(
@@ -24,7 +24,8 @@ public record LayoutSettings(
         TagIndex tags,
         List<String> groupTagPrefixes,
         RegionWidthPolicy widthPolicy,
-        CompactMode compact) {
+        CompactMode compact,
+        boolean sortOnOpen) {
 
     public LayoutSettings {
         if (families == null || order == null || tags == null || groupTagPrefixes == null
@@ -42,7 +43,8 @@ public record LayoutSettings(
                 item -> Set.of(),
                 List.of(),
                 RegionWidthPolicy.GREEDY,
-                CompactMode.AUTO);
+                CompactMode.AUTO,
+                false);
     }
 
     /** A planner for a container of this shape. */

@@ -45,6 +45,7 @@ public record LayoutConfig(
         RegionWidthPolicy widthPolicy,
         ClickPace pace,
         CompactMode compact,
+        boolean sortOnOpen,
         boolean resolveByTag,
         boolean resolveByTable,
         boolean resolveByName,
@@ -54,6 +55,7 @@ public record LayoutConfig(
     private static final String KEY_WIDTH_POLICY = "widthPolicy";
     private static final String KEY_PACE = "pace";
     private static final String KEY_COMPACT = "compact";
+    private static final String KEY_SORT_ON_OPEN = "sortOnOpen";
     private static final String KEY_RESOLVERS = "resolvers";
     private static final String KEY_TAG_PREFIXES = "tagPrefixes";
     private static final String KEY_FAMILIES = "families";
@@ -85,8 +87,8 @@ public record LayoutConfig(
     /** The configuration a fresh install reads: names by registry name, greedy width. */
     public static LayoutConfig defaults() {
         return new LayoutConfig(
-                RegionWidthPolicy.GREEDY, ClickPace.INSTANT, CompactMode.AUTO, false, false, true,
-                List.of(), List.of());
+                RegionWidthPolicy.GREEDY, ClickPace.INSTANT, CompactMode.AUTO, false, false, false,
+                true, List.of(), List.of());
     }
 
     /**
@@ -167,6 +169,7 @@ public record LayoutConfig(
         RegionWidthPolicy widthPolicy = readWidthPolicy(root, fallback.widthPolicy(), problems);
         ClickPace pace = readPace(root, fallback.pace(), problems);
         CompactMode compact = readCompact(root, fallback.compact(), problems);
+        boolean sortOnOpen = readBoolean(root, KEY_SORT_ON_OPEN, fallback.sortOnOpen(), problems);
 
         boolean byTag = fallback.resolveByTag();
         boolean byTable = fallback.resolveByTable();
@@ -203,8 +206,8 @@ public record LayoutConfig(
                 : fallback.families();
 
         return new Parsed(
-                new LayoutConfig(widthPolicy, pace, compact, byTag, byTable, byName, tagPrefixes,
-                        families),
+                new LayoutConfig(widthPolicy, pace, compact, sortOnOpen, byTag, byTable, byName,
+                        tagPrefixes, families),
                 problems);
     }
 
@@ -265,6 +268,19 @@ public record LayoutConfig(
         }
         problems.add("unknown compact mode \"" + value.getAsString() + "\", keeping " + fallback);
         return fallback;
+    }
+
+    private static boolean readBoolean(JsonObject root, String key, boolean fallback,
+            List<String> problems) {
+        if (!root.has(key)) {
+            return fallback;
+        }
+        JsonElement value = root.get(key);
+        if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isBoolean()) {
+            problems.add("\"" + key + "\" must be true or false, keeping " + fallback);
+            return fallback;
+        }
+        return value.getAsBoolean();
     }
 
     private static List<String> readStringList(JsonElement element, String key,
@@ -346,7 +362,8 @@ public record LayoutConfig(
                 tags,
                 compressedTagPrefixes(),
                 widthPolicy,
-                compact);
+                compact,
+                sortOnOpen);
     }
 
     private List<FamilyMembership> memberships() {
@@ -390,6 +407,7 @@ public record LayoutConfig(
         root.addProperty(KEY_WIDTH_POLICY, widthPolicy.name());
         root.addProperty(KEY_PACE, pace.name());
         root.addProperty(KEY_COMPACT, compact.name());
+        root.addProperty(KEY_SORT_ON_OPEN, sortOnOpen);
         JsonArray resolvers = new JsonArray();
         if (resolveByTag) {
             resolvers.add(TAG);
@@ -426,5 +444,37 @@ public record LayoutConfig(
             }
         }
         return Optional.empty();
+    }
+
+    /**
+     * The same configuration with one setting changed.
+     *
+     * <p>A command changes one field and has to say what the other eight are. Naming
+     * them at every call site is how a command that forgets to carry one setting
+     * silently resets it, so each change goes through one place that carries them all.
+     */
+    public LayoutConfig withWidthPolicy(RegionWidthPolicy policy) {
+        return new LayoutConfig(policy, pace, compact, sortOnOpen, resolveByTag, resolveByTable,
+                resolveByName, tagPrefixes, families);
+    }
+
+    public LayoutConfig withPace(ClickPace next) {
+        return new LayoutConfig(widthPolicy, next, compact, sortOnOpen, resolveByTag,
+                resolveByTable, resolveByName, tagPrefixes, families);
+    }
+
+    public LayoutConfig withCompact(CompactMode next) {
+        return new LayoutConfig(widthPolicy, pace, next, sortOnOpen, resolveByTag,
+                resolveByTable, resolveByName, tagPrefixes, families);
+    }
+
+    public LayoutConfig withSortOnOpen(boolean on) {
+        return new LayoutConfig(widthPolicy, pace, compact, on, resolveByTag, resolveByTable,
+                resolveByName, tagPrefixes, families);
+    }
+
+    public LayoutConfig withFamilies(List<FamilyEntry> next) {
+        return new LayoutConfig(widthPolicy, pace, compact, sortOnOpen, resolveByTag,
+                resolveByTable, resolveByName, tagPrefixes, next);
     }
 }

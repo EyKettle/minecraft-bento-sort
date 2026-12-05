@@ -123,7 +123,7 @@ class EveryChestReachesItsLayoutTest {
         return new LayoutSettings(
                 FamilyResolverChain.defaultOrder(item -> Set.of(), List.of(), table),
                 FamilyOrder.empty(), item -> Set.of(), List.of(), RegionWidthPolicy.GREEDY,
-                CompactMode.AUTO);
+                CompactMode.AUTO, false);
     }
 
     private static String describe(List<SlotTarget.SlotState> cells) {

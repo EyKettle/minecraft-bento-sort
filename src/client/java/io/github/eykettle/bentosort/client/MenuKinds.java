@@ -1,6 +1,7 @@
 package io.github.eykettle.bentosort.client;
 
 import io.github.eykettle.bentosort.slots.WorkstationMenus;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -43,5 +44,17 @@ final class MenuKinds {
     static boolean sortable(AbstractContainerMenu menu) {
         String path = pathOf(menu);
         return !path.isEmpty() && !WorkstationMenus.isWorkstation(path);
+    }
+
+    /**
+     * Whether this screen is one a sort-on-open may rearrange.
+     *
+     * <p>Sorting on open is about containers, so the player's own inventory screen is
+     * out even though a hand-pressed sort there would be allowed: a player who opens
+     * their inventory to look at it has not asked for it to be rearranged, and the
+     * whole point of pressing a key is that the moment is the player's.
+     */
+    static boolean sortsOnOpen(AbstractContainerScreen<?> screen) {
+        return sortable(screen.getMenu());
     }
 }

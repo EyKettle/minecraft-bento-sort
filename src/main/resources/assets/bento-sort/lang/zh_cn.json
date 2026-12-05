@@ -39,5 +39,9 @@
   "bento-sort.config.compact.tooltip.auto": "自动：只在装不下时才折叠。",
   "bento-sort.config.compact.tooltip.family": "系列：即使有空位也把同系列折叠到共享区域，让一个系列读作一整块。",
   "bento-sort.config.compact.tooltip.all": "全部：即使有空位也按标签组折叠，得到最紧凑但仍可辨认的布局。",
-  "bento-sort.notice.not-storage": "这个界面里放着正在做的事，不是存放物品的地方；没有整理"
+  "bento-sort.notice.not-storage": "这个界面里放着正在做的事，不是存放物品的地方；没有整理",
+  "bento-sort.command.sort-on-open-on": "已开启：打开容器时自动整理",
+  "bento-sort.command.sort-on-open-off": "已关闭：打开容器时自动整理",
+  "bento-sort.config.sort-on-open": "打开时整理",
+  "bento-sort.config.sort-on-open.tooltip": "容器打开后整理一次；只整理容器，玩家背包保持原样。"
 }

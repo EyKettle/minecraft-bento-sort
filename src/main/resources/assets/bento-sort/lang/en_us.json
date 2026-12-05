@@ -39,5 +39,9 @@
   "bento-sort.config.compact.tooltip.auto": "Auto: fold only when the container would otherwise not fit.",
   "bento-sort.config.compact.tooltip.family": "Family: fold a family into shared regions even when there is room, so a family reads as one block.",
   "bento-sort.config.compact.tooltip.all": "All: fold tag groups even when there is room, for the densest legible layout.",
-  "bento-sort.notice.not-storage": "That screen holds a task, not storage; nothing was rearranged"
+  "bento-sort.notice.not-storage": "That screen holds a task, not storage; nothing was rearranged",
+  "bento-sort.command.sort-on-open-on": "Sorting on opening a container is now on",
+  "bento-sort.command.sort-on-open-off": "Sorting on opening a container is now off",
+  "bento-sort.config.sort-on-open": "Sort on open",
+  "bento-sort.config.sort-on-open.tooltip": "Sort a container once, the moment it opens, and only a container: the player's own inventory is left as it was put."
 }

@@ -257,6 +257,7 @@ class LayoutConfigTest {
                 true,
                 true,
                 true,
+                true,
                 List.of("c:", "forge:"),
                 List.of(LayoutConfig.FamilyEntry.of(
                         io.github.eykettle.bentosort.family.FamilyId.of("metal"),
@@ -275,6 +276,28 @@ class LayoutConfigTest {
 
         assertTrue(parsed.isClean());
         assertEquals(CompactMode.FAMILY, parsed.config().compact());
+    }
+
+    @Test
+    void sortingOnOpenIsOffUnlessTheFileSaysOtherwise() {
+        assertFalse(LayoutConfig.defaults().sortOnOpen(),
+                "a fresh install does not rearrange anything the player did not ask for");
+    }
+
+    @Test
+    void sortingOnOpenIsRead() {
+        LayoutConfig.Parsed parsed = LayoutConfig.parse("{\"sortOnOpen\": true}");
+
+        assertTrue(parsed.isClean(), parsed.problems().toString());
+        assertTrue(parsed.config().sortOnOpen());
+    }
+
+    @Test
+    void aSortOnOpenThatIsNotABooleanKeepsTheDefaultAndSaysSo() {
+        LayoutConfig.Parsed parsed = LayoutConfig.parse("{\"sortOnOpen\": \"yes\"}");
+
+        assertFalse(parsed.config().sortOnOpen());
+        assertEquals(1, parsed.problems().size(), parsed.problems().toString());
     }
 
     @Test
@@ -315,7 +338,8 @@ class LayoutConfigTest {
     @Test
     void aTagMemberIsRememberedAsATag() {
         LayoutConfig config = new LayoutConfig(
-                RegionWidthPolicy.GREEDY, ClickPace.INSTANT, CompactMode.AUTO, true, false, true,
+                RegionWidthPolicy.GREEDY, ClickPace.INSTANT, CompactMode.AUTO, false, true, false,
+                true,
                 List.of("c:"),
                 List.of(LayoutConfig.FamilyEntry.of(
                         io.github.eykettle.bentosort.family.FamilyId.of("metals"),

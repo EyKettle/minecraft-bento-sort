@@ -80,15 +80,21 @@ final class ConfigScreen {
                 .setSaveConsumer(chosenMode -> compact[0] = chosenMode)
                 .build());
 
-        builder.setSavingRunnable(() -> ModConfig.replace(new LayoutConfig(
-                chosen[0],
-                pace[0],
-                compact[0],
-                current.resolveByTag(),
-                current.resolveByTable(),
-                current.resolveByName(),
-                current.tagPrefixes(),
-                current.families())));
+        boolean[] sortOnOpen = {current.sortOnOpen()};
+        general.addEntry(entries
+                .startBooleanToggle(
+                        Component.translatable("bento-sort.config.sort-on-open"),
+                        current.sortOnOpen())
+                .setDefaultValue(false)
+                .setTooltip(Component.translatable("bento-sort.config.sort-on-open.tooltip"))
+                .setSaveConsumer(on -> sortOnOpen[0] = on)
+                .build());
+
+        builder.setSavingRunnable(() -> ModConfig.replace(
+                current.withWidthPolicy(chosen[0])
+                        .withPace(pace[0])
+                        .withCompact(compact[0])
+                        .withSortOnOpen(sortOnOpen[0])));
         return builder.build();
     }
 }

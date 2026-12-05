@@ -5,6 +5,7 @@ import io.github.eykettle.bentosort.click.ClickButton;
 import io.github.eykettle.bentosort.click.ClickPace;
 import io.github.eykettle.bentosort.click.SettleDetector;
 import io.github.eykettle.bentosort.family.StackKey;
+import io.github.eykettle.bentosort.plan.OpenSortGate;
 import io.github.eykettle.bentosort.plan.SlotTarget;
 import io.github.eykettle.bentosort.plan.SortMessages;
 import io.github.eykettle.bentosort.plan.SortRun;
@@ -57,6 +58,9 @@ final class ScreenHooks {
 
     private static SortableArea area;
 
+    /** The gate that decides when a freshly opened container has arrived. */
+    private static OpenSortGate openGate;
+
     /**
      * Reads the player's configuration once, at client start.
      *
@@ -95,6 +99,7 @@ final class ScreenHooks {
                 settle = null;
                 area = null;
                 containerId = -1;
+                openGate = null;
             });
         });
         ClientTickEvents.END_CLIENT_TICK.register(ScreenHooks::tick);
@@ -272,6 +277,7 @@ final class ScreenHooks {
      */
     private static void tick(Minecraft client) {
         OptionalScreens.openPending();
+        sortOnOpen(client);
         if (run == null || settle == null) {
             return;
         }
@@ -285,6 +291,40 @@ final class ScreenHooks {
         }
         settle.tick();
         drain(client, screen);
+    }
+
+    /**
+     * Sorts a container once, shortly after it opens, when the player asked for that.
+     *
+     * <p>A chest screen opens before its contents do, so the gate waits for the menu
+     * to stop changing rather than sorting the empty frame it started as. It also
+     * fires once per screen: a player who opens a chest, takes something out and puts
+     * it back has not asked for the chest to be rearranged again.
+     *
+     * <p>Only containers, never the player's own inventory screen. Pressing a key is
+     * a moment the player chose; opening a chest to look inside is not, and a sort
+     * that runs on every inventory open would rearrange the one place the player
+     * arranges by hand.
+     */
+    private static void sortOnOpen(Minecraft client) {
+        if (run != null || !ModConfig.settings().sortOnOpen()) {
+            return;
+        }
+        Screen current = client.gui.screen();
+        if (!(current instanceof AbstractContainerScreen<?> screen)
+                || !MenuKinds.sortsOnOpen(screen)
+                || !screen.getMenu().getCarried().isEmpty()) {
+            openGate = null;
+            return;
+        }
+        if (openGate == null) {
+            openGate = new OpenSortGate();
+        }
+        OpenSortGate.Step step = openGate.advance(
+                fingerprint(screen.getMenu()), OPEN_SETTLE_TICKS);
+        if (step == OpenSortGate.Step.SORT) {
+            start(client, screen, false);
+        }
     }
 
     /** The index of the menu slot under the pointer, or a negative number for none. */
@@ -338,4 +378,13 @@ final class ScreenHooks {
 
     /** The stack size assumed for an item the container has never held. */
     private static final int DEFAULT_STACK_SIZE = 64;
+    /**
+     * How many reads in a row must agree before an opening container counts as arrived.
+     *
+     * <p>A chest's contents arrive one packet after the screen does, and a shulker box
+     * in a laggy world can take a tick more; two agreeing reads covers both without
+     * making the player wait long enough to notice.
+     */
+    private static final int OPEN_SETTLE_TICKS = 2;
+
 }

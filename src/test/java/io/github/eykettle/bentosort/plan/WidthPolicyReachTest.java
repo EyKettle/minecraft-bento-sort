@@ -40,7 +40,8 @@ class WidthPolicyReachTest {
                 item -> Set.of(),
                 List.of(),
                 policy,
-                CompactMode.AUTO);
+                CompactMode.AUTO,
+                false);
     }
 
     private static SlotTarget.SlotState stack(String item, int count) {

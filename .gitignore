@@ -6,3 +6,4 @@ build/
 *.iml
 .vscode/
 run/
+release-artifacts/

@@ -20,5 +20,10 @@
   "bento-sort.command.no-such-family": "No family is named \"%s\"",
   "bento-sort.command.member-exists": "\"%s\" is already a member of \"%s\"",
   "bento-sort.command.member-added": "\"%s\" added to family \"%s\"",
-  "bento-sort.command.reloaded": "Configuration reloaded"
+  "bento-sort.command.reloaded": "Configuration reloaded",
+  "bento-sort.config.title": "Bento Sort",
+  "bento-sort.config.category.general": "Layout",
+  "bento-sort.config.width-policy": "Width cut",
+  "bento-sort.config.width-policy.tooltip.greedy": "Greedy: nine wide becomes 3+3+3, seven wide becomes 3+3+1. The leftover column is one cell wide.",
+  "bento-sort.config.width-policy.tooltip.even": "Even: seven wide becomes 3+2+2. No column is narrower than two cells."
 }

@@ -20,5 +20,10 @@
   "bento-sort.command.no-such-family": "没有名为「%s」的系列",
   "bento-sort.command.member-exists": "「%s」已经是「%s」的成员",
   "bento-sort.command.member-added": "「%s」已加入系列「%s」",
-  "bento-sort.command.reloaded": "配置已重新读取"
+  "bento-sort.command.reloaded": "配置已重新读取",
+  "bento-sort.config.title": "方格整理",
+  "bento-sort.config.category.general": "布局",
+  "bento-sort.config.width-policy": "宽度切法",
+  "bento-sort.config.width-policy.tooltip.greedy": "贪心：宽 9 切成 3+3+3，宽 7 切成 3+3+1，余下那列只有一格宽。",
+  "bento-sort.config.width-policy.tooltip.even": "均匀：宽 7 切成 3+2+2，没有比两格更窄的列。"
 }

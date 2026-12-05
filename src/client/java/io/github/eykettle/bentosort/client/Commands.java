@@ -60,7 +60,9 @@ final class Commands {
                                                                 StringArgumentType.getString(
                                                                         ctx, "member")))))))
                         .then(ClientCommands.literal("reload")
-                                .executes(ctx -> reload(ctx.getSource())))));
+                                .executes(ctx -> reload(ctx.getSource())))
+                        .then(ClientCommands.literal("config")
+                                .executes(ctx -> openConfig(ctx.getSource())))));
     }
 
     private static int setWidth(FabricClientCommandSource source, String written) {
@@ -173,6 +175,18 @@ final class Commands {
 
     private static String stripHash(String member) {
         return member.startsWith("#") ? member.substring(1) : member;
+    }
+
+    /**
+     * Opens the settings screen.
+     *
+     * <p>A command is the way in because the mod list is not a dependency: a player
+     * who installed the mod without a launcher-side mod menu still has to be able to
+     * reach the one setting that is a choice rather than a list.
+     */
+    private static int openConfig(FabricClientCommandSource source) {
+        source.getClient().setScreenAndShow(ConfigScreen.build(null));
+        return 1;
     }
 
     private static int reload(FabricClientCommandSource source) {

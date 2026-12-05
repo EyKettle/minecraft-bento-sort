@@ -28,6 +28,17 @@ public final class BentoSortClient implements ClientModInitializer {
     /** The binding that sorts only the strip under the pointer. */
     static KeyMapping sortStrip;
 
+    /**
+     * The configuration screen, for a mod list to open.
+     *
+     * <p>The screen is built on demand rather than held: a player who opens it twice
+     * should see what is in the file now, not what was in it when the game started.
+     */
+    public static net.minecraft.client.gui.screens.Screen configScreen(
+            net.minecraft.client.gui.screens.Screen parent) {
+        return ConfigScreen.build(parent);
+    }
+
     @Override
     public void onInitializeClient() {
         KeyMapping.Category category = KeyMapping.Category.register(

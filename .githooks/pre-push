@@ -1,0 +1,20 @@
+#!/bin/sh
+# Runs the tests before a push leaves the machine, so a branch that no longer
+# compiles never reaches the remote.
+#
+# Enable once per clone:
+#     git config core.hooksPath .githooks
+
+set -eu
+
+branch_push=no
+while read -r local_ref _local_sha _remote_ref _remote_sha; do
+    case "$local_ref" in
+        refs/heads/*) branch_push=yes ;;
+    esac
+done
+
+# A tag or a deletion carries no new code to compile.
+[ "$branch_push" = yes ] || exit 0
+
+./gradlew test --quiet

@@ -1,5 +1,8 @@
 name: Release
 
+# Only a version tag publishes. Pushing to main runs nothing: the tests run in
+# the pre-push hook before the branch leaves the machine, and a build nothing
+# installs is two minutes of someone else's compute.
 on:
   push:
     tags:
@@ -27,39 +30,26 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
 
-      - name: Grant execute permission for gradlew
-        run: chmod +x gradlew
-
       # The tag decides only whether this build may happen. It never supplies the
       # version, because a tag that overrode mod_version would publish an artifact
-      # labelled with a version no commit ever held, and the mismatch that caused it
-      # would never be seen. Verification runs before the build so a mistyped tag
-      # fails in seconds instead of after a full compile.
+      # labelled with a version no commit ever held. Checking it first turns a
+      # mistyped tag into seconds of failure instead of a full compile.
       - name: Check the tag against the project version
-        run: |
-          VERSION="${RELEASE_TAG#v}"
-          ./gradlew verifyReleaseVersion --no-daemon \
-            -PreleaseModVersion="$VERSION"
+        run: ./gradlew verifyReleaseVersion --no-daemon -PreleaseModVersion="${RELEASE_TAG#v}"
 
-      - name: Build the release jar
-        run: |
-          VERSION="${RELEASE_TAG#v}"
-          ./gradlew build releaseNotes --no-daemon \
-            -PreleaseModVersion="$VERSION"
+      # Tests, jar and release note in one invocation: this is the only build the
+      # tag gets, so it must be the one that proves the version is releasable.
+      - name: Build the release
+        run: ./gradlew build releaseNotes --no-daemon -PreleaseModVersion="${RELEASE_TAG#v}"
 
-      # Both the mod jar and its sources jar land in build/libs. Only one of them is
-      # what a player installs, so the primary jar is selected by a rule that fails
-      # when the answer is not exactly one file: a silent zero would publish a
-      # release with nothing attached, and a silent two would publish a sources jar
-      # as if it were the mod. The script is checked in and runnable locally, so the
-      # rule can be tested without pushing a tag.
+      # The jar is picked out of build/libs by a checked-in script rather than a
+      # glob, because two files match the widest pattern and only one of them is
+      # something a player installs. The script fails when the answer is not
+      # exactly one file, so a second jar cannot slip in unnoticed.
       - name: Select the release jar
         run: bash scripts/select-release-jar.sh "$RELEASE_TAG"
 
-      # The note is the changelog section for this version rather than a generated
-      # commit list: a player deciding whether to update wants to read what changed
-      # for them, not which files were touched.
-      - name: Create the GitHub release
+      - name: Publish to GitHub
         uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
         with:
           files: release-artifacts/bento-sort-${{ env.RELEASE_TAG }}.jar
@@ -68,9 +58,6 @@ jobs:
           draft: false
           prerelease: ${{ contains(github.ref_name, '-alpha') || contains(github.ref_name, '-beta') || contains(github.ref_name, '-rc') }}
 
-      # The same jar and the same note the GitHub release carries, in the other place
-      # a player looks for a mod. Last, so a Modrinth outage cannot stop a release
-      # GitHub has already published.
       - name: Publish to Modrinth
         env:
           MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}

@@ -8,5 +8,6 @@
   "bento-sort.notice.cursor-busy": "先把光标上的物品放下",
   "bento-sort.notice.no-strip": "把指针放在一个槽位上，以整理它所在的区域",
   "bento-sort.notice.no-grid": "这些槽位拼不成方格",
-  "bento-sort.notice.cancelled": "整理已取消"
+  "bento-sort.notice.cancelled": "整理已取消",
+  "bento-sort.notice.config-problem": "配置未能完整读取：%s"
 }

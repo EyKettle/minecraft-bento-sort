@@ -8,5 +8,6 @@
   "bento-sort.notice.cursor-busy": "Put down what you are carrying first",
   "bento-sort.notice.no-strip": "Point at a slot to sort its strip",
   "bento-sort.notice.no-grid": "These slots do not form a grid",
-  "bento-sort.notice.cancelled": "Sort cancelled"
+  "bento-sort.notice.cancelled": "Sort cancelled",
+  "bento-sort.notice.config-problem": "Config not fully read: %s"
 }

@@ -56,7 +56,26 @@ final class ScreenHooks {
 
     private static SortableArea area;
 
+    /** The layout settings every sort uses, read from the configuration file. */
     private static LayoutSettings settings = LayoutSettings.defaults();
+
+    /**
+     * Reads the player's configuration once, at client start.
+     *
+     * <p>Reading it per sort would put a disk read inside a key press; a player who
+     * edits the file by hand while the game is running gets the loaded copy until
+     * they reload it, which is what the file being a starting point means.
+     */
+    static void loadConfig() {
+        List<String> problems = ModConfig.load();
+        settings = ModConfig.settings();
+        if (!problems.isEmpty()) {
+            startUpProblems = problems;
+        }
+    }
+
+    /** What was wrong with the configuration file, said on the first container opened. */
+    private static List<String> startUpProblems = List.of();
 
     static void install() {
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
@@ -64,6 +83,7 @@ final class ScreenHooks {
                 return;
             }
             Notice panelNotice = new Notice();
+            reportStartUpProblems(panelNotice);
             ScreenEvents.afterForeground(screen).register(
                     (drawn, graphics, mouseX, mouseY, tickDelta) ->
                             draw(containerScreen, graphics, panelNotice));
@@ -78,6 +98,23 @@ final class ScreenHooks {
             });
         });
         ClientTickEvents.END_CLIENT_TICK.register(ScreenHooks::tick);
+    }
+
+    /**
+     * Says once what the configuration file cost.
+     *
+     * <p>A player who mistyped their families would otherwise sort a chest and see
+     * the arrangement they did not write, with nothing to say why. One container is
+     * enough: the mod is not going to interrupt every chest with the same sentence.
+     */
+    private static void reportStartUpProblems(Notice panelNotice) {
+        if (startUpProblems.isEmpty()) {
+            return;
+        }
+        List<String> reported = startUpProblems;
+        startUpProblems = List.of();
+        panelNotice.show(new SortMessages.Message(
+                "bento-sort.notice.config-problem", reported.getFirst()));
     }
 
     private static void draw(AbstractContainerScreen<?> screen,

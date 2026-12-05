@@ -185,7 +185,10 @@ final class Commands {
      * reach the one setting that is a choice rather than a list.
      */
     private static int openConfig(FabricClientCommandSource source) {
-        source.getClient().setScreenAndShow(ConfigScreen.build(null));
+        if (!OptionalScreens.open(null)) {
+            source.sendError(Component.translatable("bento-sort.command.no-config-screen"));
+            return 0;
+        }
         return 1;
     }
 

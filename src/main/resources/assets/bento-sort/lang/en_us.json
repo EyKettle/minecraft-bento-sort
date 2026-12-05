@@ -25,5 +25,6 @@
   "bento-sort.config.category.general": "Layout",
   "bento-sort.config.width-policy": "Width cut",
   "bento-sort.config.width-policy.tooltip.greedy": "Greedy: nine wide becomes 3+3+3, seven wide becomes 3+3+1. The leftover column is one cell wide.",
-  "bento-sort.config.width-policy.tooltip.even": "Even: seven wide becomes 3+2+2. No column is narrower than two cells."
+  "bento-sort.config.width-policy.tooltip.even": "Even: seven wide becomes 3+2+2. No column is narrower than two cells.",
+  "bento-sort.command.no-config-screen": "No settings screen: install Cloth Config to get one"
 }

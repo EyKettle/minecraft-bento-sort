@@ -9,13 +9,19 @@
   "entrypoints": {
     "client": [
       "io.github.eykettle.bentosort.client.BentoSortClient"
+    ],
+    "modmenu": [
+      "io.github.eykettle.bentosort.client.ModMenuEntry"
     ]
   },
   "depends": {
     "minecraft": "~26.3",
     "fabricloader": ">=0.20.1",
-    "fabric-api": "*",
-    "cloth-config": ">=26.3"
+    "fabric-api": "*"
   },
-  "accessWidener": "bento-sort.accesswidener"
+  "accessWidener": "bento-sort.accesswidener",
+  "suggests": {
+    "cloth-config": ">=26.3",
+    "modmenu": ">=21.0"
+  }
 }

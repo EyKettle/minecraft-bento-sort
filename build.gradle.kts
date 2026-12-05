@@ -16,6 +16,10 @@ repositories {
         name = "Shedaniel"
         url = uri("https://maven.shedaniel.me/")
     }
+    maven {
+        name = "TerraformersMC"
+        url = uri("https://maven.terraformersmc.com/releases/")
+    }
 }
 
 loom {
@@ -35,7 +39,13 @@ dependencies {
     minecraft("com.mojang:minecraft:${project.property("minecraft_version")}")
     implementation("net.fabricmc:fabric-loader:${project.property("loader_version")}")
     implementation("net.fabricmc.fabric-api:fabric-api:${project.property("fabric_api_version")}")
-    implementation("me.shedaniel.cloth:cloth-config-fabric:${project.property("cloth_config_version")}")
+    // Cloth Config backs the settings screen. The mod sorts without it, so it is
+    // compiled against and never shipped: nothing loads ConfigScreen until a check
+    // has found it installed.
+    compileOnly("me.shedaniel.cloth:cloth-config-fabric:${project.property("cloth_config_version")}")
+    // ModMenu is a launcher-side mod list. The mod works without it, so it is
+    // compiled against and never shipped: an entrypoint only ModMenu asks for.
+    compileOnly("com.terraformersmc:modmenu:${project.property("modmenu_version")}")
 
     testImplementation(platform("org.junit:junit-bom:6.1.3"))
     testImplementation("org.junit.jupiter:junit-jupiter")

@@ -16,9 +16,11 @@ import net.minecraft.network.chat.Component;
  * commands cover it. What is left is one choice between two arrangements, which is
  * exactly what a config screen is good at.
  *
- * <p>The screen is opened from the mod list, so it has a parent to go back to. It
- * writes through the same path a command writes through, because two ways of saving
- * would eventually disagree about which one the file follows.
+ * <p>This class touches Cloth Config, so nothing may load it until
+ * {@link OptionalScreens} has seen that Cloth Config is installed. That is why the
+ * class is package-private and every caller goes through that guard: a class
+ * referencing a missing library fails when it is loaded, and loading is what the
+ * guard is for.
  */
 final class ConfigScreen {
 

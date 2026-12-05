@@ -62,19 +62,19 @@ class RegionLayoutTest {
 
     @Test
     void fullColumnsAreThreeWideAndTheRemainderKeepsItsOwnWidth() {
-        assertArrayEquals(new int[] {3, 3, 3}, RegionLayout.splitIntoStrips(9));
-        assertArrayEquals(new int[] {3, 3, 2}, RegionLayout.splitIntoStrips(8));
-        assertArrayEquals(new int[] {3, 3, 1}, RegionLayout.splitIntoStrips(7));
-        assertArrayEquals(new int[] {3, 2}, RegionLayout.splitIntoStrips(5));
-        assertArrayEquals(new int[] {3, 1}, RegionLayout.splitIntoStrips(4));
-        assertArrayEquals(new int[] {2}, RegionLayout.splitIntoStrips(2));
-        assertArrayEquals(new int[] {1}, RegionLayout.splitIntoStrips(1));
+        assertArrayEquals(new int[] {3, 3, 3}, RegionLayout.splitIntoStrips(9, RegionWidthPolicy.GREEDY));
+        assertArrayEquals(new int[] {3, 3, 2}, RegionLayout.splitIntoStrips(8, RegionWidthPolicy.GREEDY));
+        assertArrayEquals(new int[] {3, 3, 1}, RegionLayout.splitIntoStrips(7, RegionWidthPolicy.GREEDY));
+        assertArrayEquals(new int[] {3, 2}, RegionLayout.splitIntoStrips(5, RegionWidthPolicy.GREEDY));
+        assertArrayEquals(new int[] {3, 1}, RegionLayout.splitIntoStrips(4, RegionWidthPolicy.GREEDY));
+        assertArrayEquals(new int[] {2}, RegionLayout.splitIntoStrips(2, RegionWidthPolicy.GREEDY));
+        assertArrayEquals(new int[] {1}, RegionLayout.splitIntoStrips(1, RegionWidthPolicy.GREEDY));
     }
 
     @Test
     void fullColumnsNeverDifferFromThree() {
         for (int width = 4; width <= 24; width++) {
-            int[] strips = RegionLayout.splitIntoStrips(width);
+            int[] strips = RegionLayout.splitIntoStrips(width, RegionWidthPolicy.GREEDY);
             int narrow = 0;
             for (int strip : strips) {
                 assertTrue(strip <= RegionLayout.PREFERRED_REGION_WIDTH, "width " + width);
@@ -139,5 +139,62 @@ class RegionLayoutTest {
     void shapeRejectsDegenerateSizes() {
         assertThrows(IllegalArgumentException.class, () -> new ContainerShape(0, 3));
         assertThrows(IllegalArgumentException.class, () -> new ContainerShape(3, 0));
+    }
+
+    @Test
+    void evenPolicyTradesALeftoverOfOneForTwoTwoCellColumns() {
+        assertArrayEquals(new int[] {3, 3, 3}, RegionLayout.splitIntoStrips(9, RegionWidthPolicy.EVEN));
+        assertArrayEquals(new int[] {3, 3, 2}, RegionLayout.splitIntoStrips(8, RegionWidthPolicy.EVEN));
+        assertArrayEquals(new int[] {3, 2, 2}, RegionLayout.splitIntoStrips(7, RegionWidthPolicy.EVEN));
+        assertArrayEquals(new int[] {3, 2}, RegionLayout.splitIntoStrips(5, RegionWidthPolicy.EVEN));
+        assertArrayEquals(new int[] {2, 2}, RegionLayout.splitIntoStrips(4, RegionWidthPolicy.EVEN));
+        assertArrayEquals(new int[] {3, 3, 2, 2}, RegionLayout.splitIntoStrips(10, RegionWidthPolicy.EVEN));
+    }
+
+    @Test
+    void evenPolicyLeavesNoColumnNarrowerThanTwoCells() {
+        for (int width = 2; width <= 24; width++) {
+            for (int strip : RegionLayout.splitIntoStrips(width, RegionWidthPolicy.EVEN)) {
+                assertTrue(strip >= 2, "width " + width + " produced a " + strip + "-cell column");
+            }
+        }
+    }
+
+    @Test
+    void everyPolicyCoversEveryCellExactlyOnce() {
+        for (RegionWidthPolicy policy : RegionWidthPolicy.values()) {
+            for (int width = 1; width <= 12; width++) {
+                for (int height = 2; height <= 6; height++) {
+                    ContainerShape shape = new ContainerShape(width, height);
+                    List<Integer> covered = new ArrayList<>();
+                    for (Region region : RegionLayout.of(shape, policy).regions()) {
+                        covered.addAll(region.cellIndices());
+                    }
+                    assertEquals(shape.cellCount(), covered.size(), policy + " " + shape);
+                    assertEquals(shape.cellCount(), new HashSet<>(covered).size(), policy + " " + shape);
+                }
+            }
+        }
+    }
+
+    @Test
+    void theLayoutRemembersThePolicyItWasCutWith() {
+        assertEquals(RegionWidthPolicy.GREEDY, RegionLayout.of(new ContainerShape(7, 2)).policy());
+        assertEquals(RegionWidthPolicy.EVEN,
+                RegionLayout.of(new ContainerShape(7, 2), RegionWidthPolicy.EVEN).policy());
+    }
+
+    @Test
+    void evenPolicyGivesSevenWideContainersTwoCellLeftovers() {
+        RegionLayout layout = RegionLayout.of(new ContainerShape(7, 2), RegionWidthPolicy.EVEN);
+
+        assertEquals(3, layout.columnCount());
+        List<Region> lastColumn = layout.regions().stream()
+                .filter(region -> region.column() == 5)
+                .toList();
+        assertEquals(2, lastColumn.size());
+        for (Region region : lastColumn) {
+            assertEquals(2, region.cellCount());
+        }
     }
 }

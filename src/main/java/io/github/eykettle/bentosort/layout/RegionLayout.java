@@ -1,17 +1,20 @@
 package io.github.eykettle.bentosort.layout;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 
 /**
  * The regions of a container in placement order.
  *
- * <p>A region is a one-row strip at most {@value #PREFERRED_REGION_WIDTH} cells
- * wide, cut down to the container's width: full strips take the preferred width
- * and the last column keeps whatever is left over. Regions are ordered down each
- * column strip before moving to the next strip, so one column of the container
- * is filled completely before the next column starts.
+ * <p>A region is a one-row strip, at most {@value #PREFERRED_REGION_WIDTH} cells
+ * wide, cut down to the container's width. Regions are ordered down each column
+ * strip before moving to the next strip, so one column of the container is
+ * filled completely before the next column starts.
+ *
+ * <p>How the width is cut follows {@link RegionWidthPolicy}, which the player
+ * chooses at runtime.
  */
 public final class RegionLayout {
 
@@ -19,20 +22,28 @@ public final class RegionLayout {
     public static final int PREFERRED_REGION_WIDTH = 3;
 
     private final ContainerShape shape;
+    private final RegionWidthPolicy policy;
     private final List<Region> regions;
     private final int columnCount;
 
-    private RegionLayout(ContainerShape shape, List<Region> regions, int columnCount) {
+    private RegionLayout(ContainerShape shape, RegionWidthPolicy policy, List<Region> regions,
+            int columnCount) {
         this.shape = shape;
+        this.policy = policy;
         this.regions = regions;
         this.columnCount = columnCount;
     }
 
+    /** A layout cut the way the default policy cuts it. */
     public static RegionLayout of(ContainerShape shape) {
+        return of(shape, RegionWidthPolicy.GREEDY);
+    }
+
+    public static RegionLayout of(ContainerShape shape, RegionWidthPolicy policy) {
         if (shape.isSingleRow()) {
-            return singleRow(shape);
+            return singleRow(shape, policy);
         }
-        int[] strips = splitIntoStrips(shape.width());
+        int[] strips = splitIntoStrips(shape.width(), policy);
         List<Region> regions = new ArrayList<>();
         int ordinal = 0;
         int columnStart = 0;
@@ -46,7 +57,7 @@ public final class RegionLayout {
             }
             columnStart += stripWidth;
         }
-        return new RegionLayout(shape, List.copyOf(regions), strips.length);
+        return new RegionLayout(shape, policy, List.copyOf(regions), strips.length);
     }
 
     /**
@@ -54,43 +65,83 @@ public final class RegionLayout {
      * regions are dropped and each cell stands as its own region: items pack
      * along the row without reserving neighbouring cells.
      */
-    private static RegionLayout singleRow(ContainerShape shape) {
+    private static RegionLayout singleRow(ContainerShape shape, RegionWidthPolicy policy) {
         List<Region> regions = new ArrayList<>(shape.width());
         for (int column = 0; column < shape.width(); column++) {
             regions.add(new Region(column, column, 0, List.of(shape.indexOf(column, 0))));
         }
-        return new RegionLayout(shape, List.copyOf(regions), shape.width());
+        return new RegionLayout(shape, policy, List.copyOf(regions), shape.width());
+    }
+
+    static int[] splitIntoStrips(int width, RegionWidthPolicy policy) {
+        return switch (policy) {
+            case GREEDY -> greedyStrips(width);
+            case EVEN -> evenStrips(width);
+        };
     }
 
     /**
-     * Splits {@code width} into strip widths, widest first. The width fills with
-     * preferred strips; the leftover column keeps its own width, so a container
-     * one cell wider than a multiple of three ends in a one-cell column whose
-     * cells stand alone rather than being rebalanced away.
+     * Fills the width with full strips and gives the leftover its own column, so a
+     * container one cell wider than a multiple of three ends in a one-cell column.
      */
-    static int[] splitIntoStrips(int width) {
+    private static int[] greedyStrips(int width) {
         if (width < PREFERRED_REGION_WIDTH) {
             return new int[] {width};
         }
-        int preferred = width / PREFERRED_REGION_WIDTH;
+        int full = width / PREFERRED_REGION_WIDTH;
         int remainder = width % PREFERRED_REGION_WIDTH;
         if (remainder == 0) {
-            return filled(preferred, PREFERRED_REGION_WIDTH);
+            return filled(full, PREFERRED_REGION_WIDTH);
         }
-        int[] strips = new int[preferred + 1];
-        java.util.Arrays.fill(strips, 0, preferred, PREFERRED_REGION_WIDTH);
-        strips[preferred] = remainder;
+        int[] strips = new int[full + 1];
+        Arrays.fill(strips, 0, full, PREFERRED_REGION_WIDTH);
+        strips[full] = remainder;
         return strips;
+    }
+
+    /**
+     * Keeps every column at two or three cells, so no column is left as a lone
+     * strand of single cells. A leftover of one cell pulls a three-cell column
+     * apart into two two-cell ones; a width below three is still one two-cell
+     * column plus, for an odd width, a single cell that has nowhere else to go.
+     */
+    private static int[] evenStrips(int width) {
+        if (width < PREFERRED_REGION_WIDTH) {
+            return new int[] {width};
+        }
+        int full = width / PREFERRED_REGION_WIDTH;
+        int remainder = width % PREFERRED_REGION_WIDTH;
+        return switch (remainder) {
+            case 0 -> filled(full, PREFERRED_REGION_WIDTH);
+            case 2 -> {
+                int[] strips = new int[full + 1];
+                Arrays.fill(strips, 0, full, PREFERRED_REGION_WIDTH);
+                strips[full] = 2;
+                yield strips;
+            }
+            default -> {
+                // One cell over a multiple of three: trade a three for two twos.
+                int[] strips = new int[full + 1];
+                Arrays.fill(strips, 0, full - 1, PREFERRED_REGION_WIDTH);
+                strips[full - 1] = 2;
+                strips[full] = 2;
+                yield strips;
+            }
+        };
     }
 
     private static int[] filled(int count, int value) {
         int[] strips = new int[count];
-        java.util.Arrays.fill(strips, value);
+        Arrays.fill(strips, value);
         return strips;
     }
 
     public ContainerShape shape() {
         return shape;
+    }
+
+    public RegionWidthPolicy policy() {
+        return policy;
     }
 
     /** Number of column strips the container is split into. */

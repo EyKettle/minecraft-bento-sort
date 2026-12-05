@@ -5,6 +5,26 @@ that does not have one. The section under a heading is what the GitHub Release
 shows, so it is written for a player deciding whether to update rather than as a
 list of commits.
 
+## [0.1.1] — 2026-12-05
+
+### Changed
+
+- Sorting finishes in one frame instead of one click per tick. A click is applied
+  by the server in order and is never refused for arriving before the previous
+  one's reply, so the wait between clicks bought nothing but latency.
+- Click timing is yours to set: `instant` sends the whole plan at once and is the
+  default, `paced` waits for each click's result. Change it in the settings screen,
+  with `/bentosort pace`, or under `pace` in `config/bento-sort.json`.
+
+### Fixed
+
+- The settings screen no longer closes the moment it opens. The chat screen clears
+  whatever screen was set while the command ran, so the screen now waits for the
+  chat to close first.
+- A sort no longer cancels itself on its first click.
+- The strip binding reads `Ctrl+R` instead of a bare `R`, which is the key it is
+  actually pressed with. A strip sort given a key of its own shows that key alone.
+
 ## [0.1.0] — 2026-12-05
 
 ### Added

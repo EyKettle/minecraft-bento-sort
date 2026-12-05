@@ -1,0 +1,134 @@
+package io.github.eykettle.bentosort.plan;
+
+import io.github.eykettle.bentosort.click.Click;
+import io.github.eykettle.bentosort.click.ClickSession;
+import io.github.eykettle.bentosort.family.StackKey;
+import io.github.eykettle.bentosort.layout.Region;
+import io.github.eykettle.bentosort.layout.RegionLayout;
+import io.github.eykettle.bentosort.slots.SortableArea;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.function.ToIntFunction;
+
+/**
+ * What pressing sort turns into: a decision, and then either a line of text or a
+ * plan being carried out.
+ *
+ * <p>Split out from the game so the whole path — press, decide, click, finish — can
+ * be walked in a test. The game side hands over a snapshot of the container and the
+ * state of the screen, and gets back either a message to draw or a click to send;
+ * nothing here knows what a {@code Slot} is.
+ *
+ * <p>Clicks always address grid cells of the whole area, whichever press produced
+ * them. A strip decision computes its clicks against the strip alone, so they are
+ * mapped back onto the area here: a caller that had to remember which press produced
+ * which coordinate would get it wrong once.
+ */
+public final class SortRun {
+
+    /** What the game should do after a press or after a step. */
+    public sealed interface Outcome {
+
+        /** Draw this line over the container; the container is not touched. */
+        record Notice(SortMessages.Message message) implements Outcome {
+        }
+
+        /** Send this click, then ask again once the container has settled. */
+        record Send(Click click) implements Outcome {
+        }
+
+        /** Every click has been sent. */
+        record Finished() implements Outcome {
+        }
+    }
+
+    private final ClickSession session;
+
+    private SortRun(ClickSession session) {
+        this.session = session;
+    }
+
+    /**
+     * Decides what a press does.
+     *
+     * @param cells          the sortable area's contents in grid order
+     * @param area           the area the player asked to sort
+     * @param hoveredCell    the cell under the pointer, or a negative number for none
+     * @param wholeContainer whether the press asks for the whole container
+     * @param settings       the player's layout configuration
+     * @param maxStackSizeOf how many of a stack kind fit in one cell
+     * @param containerId    the menu the clicks belong to
+     * @param cursorBusy     whether the player is already carrying a stack
+     */
+    public static Outcome press(List<SlotTarget.SlotState> cells, SortableArea area,
+            int hoveredCell, boolean wholeContainer, LayoutSettings settings,
+            ToIntFunction<StackKey> maxStackSizeOf, int containerId, boolean cursorBusy) {
+        if (cursorBusy) {
+            return notice("bento-sort.notice.cursor-busy");
+        }
+        if (wholeContainer) {
+            SortDecision decision =
+                    SortDecision.wholeContainer(cells, area.grid().shape(), settings, maxStackSizeOf);
+            return carryOut(decision, Optional.empty(), containerId);
+        }
+        Optional<Region> strip = stripAt(area, hoveredCell);
+        if (strip.isEmpty()) {
+            return notice("bento-sort.notice.no-strip");
+        }
+        SortDecision decision = SortDecision.singleRegion(cells, strip.get(), settings, maxStackSizeOf);
+        return carryOut(decision, strip, containerId);
+    }
+
+    /**
+     * Turns a decision into either a notice or a run.
+     *
+     * @param strip the strip a strip press confined itself to, so its clicks can be
+     *              mapped back onto the area; empty for a whole-container press
+     */
+    private static Outcome carryOut(SortDecision decision, Optional<Region> strip, int containerId) {
+        Optional<SortMessages.Message> message = SortMessages.forDecision(decision);
+        if (message.isPresent()) {
+            return new Outcome.Notice(message.get());
+        }
+        List<Click> clicks = toAreaClicks(((SortDecision.Clicks) decision).clicks(), strip);
+        return new SortRun(ClickSession.of(containerId, clicks)).step(containerId, true, true);
+    }
+
+    /** Rewrites clicks addressed at a strip's own cells as clicks at the area's cells. */
+    private static List<Click> toAreaClicks(List<Click> clicks, Optional<Region> strip) {
+        if (strip.isEmpty()) {
+            return clicks;
+        }
+        List<Integer> cellIndices = strip.get().cellIndices();
+        List<Click> mapped = new ArrayList<>(clicks.size());
+        for (Click click : clicks) {
+            mapped.add(new Click(cellIndices.get(click.cell()), click.button()));
+        }
+        return mapped;
+    }
+
+    /** Asks a running sort for its next step. */
+    public Outcome step(int containerId, boolean screenOpen, boolean settled) {
+        ClickSession.Step step = session.advance(containerId, screenOpen, settled);
+        if (step instanceof ClickSession.Step.Send send) {
+            return new Outcome.Send(send.click());
+        }
+        if (step instanceof ClickSession.Step.Done) {
+            return new Outcome.Finished();
+        }
+        return notice("bento-sort.notice.cancelled");
+    }
+
+    /** The strip a cell of the area sits in. */
+    public static Optional<Region> stripAt(SortableArea area, int cell) {
+        if (cell < 0) {
+            return Optional.empty();
+        }
+        return RegionLayout.of(area.grid().shape()).regionContaining(cell);
+    }
+
+    private static Outcome notice(String key) {
+        return new Outcome.Notice(new SortMessages.Message(key));
+    }
+}

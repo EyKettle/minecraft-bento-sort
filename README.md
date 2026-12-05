@@ -24,6 +24,7 @@ button that opens it; both are optional.
 Tests run before a push leaves the machine. Enable the hook once per clone:
 
 ```sh
+# The hook is checked in but Git does not run it until it is pointed at.
 git config core.hooksPath .githooks
 ```
 
@@ -34,3 +35,5 @@ Build and test:
 ```
 
 A version tag publishes to GitHub and Modrinth. Nothing else starts CI.
+
+The roadmap is in [docs/roadmap.md](docs/roadmap.md).

@@ -43,6 +43,24 @@ public final class SortRun {
         }
     }
 
+    /**
+     * What a press came to: a line of text, or a run already holding its first step.
+     *
+     * <p>The run is handed back rather than the first step alone, because a step on
+     * its own leaves the caller unable to ask for the second. A press that produced
+     * clicks and then lost the run would move a container halfway and stop.
+     */
+    public sealed interface Start {
+
+        /** The press did nothing; draw this line. */
+        record Stopped(SortMessages.Message message) implements Start {
+        }
+
+        /** The press has clicks to send; ask the run for them. */
+        record Started(SortRun run, Outcome first) implements Start {
+        }
+    }
+
     private final ClickSession session;
 
     private SortRun(ClickSession session) {
@@ -61,11 +79,11 @@ public final class SortRun {
      * @param containerId    the menu the clicks belong to
      * @param cursorBusy     whether the player is already carrying a stack
      */
-    public static Outcome press(List<SlotTarget.SlotState> cells, SortableArea area,
+    public static Start press(List<SlotTarget.SlotState> cells, SortableArea area,
             int hoveredCell, boolean wholeContainer, LayoutSettings settings,
             ToIntFunction<StackKey> maxStackSizeOf, int containerId, boolean cursorBusy) {
         if (cursorBusy) {
-            return notice("bento-sort.notice.cursor-busy");
+            return stopped("bento-sort.notice.cursor-busy");
         }
         if (wholeContainer) {
             SortDecision decision =
@@ -74,7 +92,7 @@ public final class SortRun {
         }
         Optional<Region> strip = stripAt(area, hoveredCell);
         if (strip.isEmpty()) {
-            return notice("bento-sort.notice.no-strip");
+            return stopped("bento-sort.notice.no-strip");
         }
         SortDecision decision = SortDecision.singleRegion(cells, strip.get(), settings, maxStackSizeOf);
         return carryOut(decision, strip, containerId);
@@ -86,13 +104,14 @@ public final class SortRun {
      * @param strip the strip a strip press confined itself to, so its clicks can be
      *              mapped back onto the area; empty for a whole-container press
      */
-    private static Outcome carryOut(SortDecision decision, Optional<Region> strip, int containerId) {
+    private static Start carryOut(SortDecision decision, Optional<Region> strip, int containerId) {
         Optional<SortMessages.Message> message = SortMessages.forDecision(decision);
         if (message.isPresent()) {
-            return new Outcome.Notice(message.get());
+            return new Start.Stopped(message.get());
         }
         List<Click> clicks = toAreaClicks(((SortDecision.Clicks) decision).clicks(), strip);
-        return new SortRun(ClickSession.of(containerId, clicks)).step(containerId, true, true);
+        SortRun run = new SortRun(ClickSession.of(containerId, clicks));
+        return new Start.Started(run, run.step(containerId, true, true));
     }
 
     /** Rewrites clicks addressed at a strip's own cells as clicks at the area's cells. */
@@ -117,7 +136,7 @@ public final class SortRun {
         if (step instanceof ClickSession.Step.Done) {
             return new Outcome.Finished();
         }
-        return notice("bento-sort.notice.cancelled");
+        return new Outcome.Notice(new SortMessages.Message("bento-sort.notice.cancelled"));
     }
 
     /** The strip a cell of the area sits in. */
@@ -128,7 +147,7 @@ public final class SortRun {
         return RegionLayout.of(area.grid().shape()).regionContaining(cell);
     }
 
-    private static Outcome notice(String key) {
-        return new Outcome.Notice(new SortMessages.Message(key));
+    private static Start stopped(String key) {
+        return new Start.Stopped(new SortMessages.Message(key));
     }
 }

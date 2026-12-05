@@ -47,17 +47,28 @@ class SortRunTest {
         return SortableArea.of(slots, -1, -1).orElseThrow();
     }
 
+    private static SortRun.Start press(List<SlotTarget.SlotState> cells, int hovered,
+            boolean whole) {
+        return SortRun.press(cells, chest(), hovered, whole,
+                LayoutSettings.defaults(), item -> SIXTY_FOUR, 1, false);
+    }
+
+    private static SortMessages.Message messageOf(SortRun.Start start) {
+        return assertInstanceOf(SortRun.Start.Stopped.class, start).message();
+    }
+
+    private static Click firstClick(SortRun.Start start) {
+        return assertInstanceOf(SortRun.Outcome.Send.class,
+                assertInstanceOf(SortRun.Start.Started.class, start).first()).click();
+    }
+
     @Test
     void aSortedChestSaysItIsAlreadyArranged() {
         List<SlotTarget.SlotState> cells = cells("coal", "coal", "coal", null, null, null);
         for (int index = 6; index < 27; index++) {
             cells.add(SlotTarget.SlotState.EMPTY);
         }
-        SortRun.Outcome outcome = SortRun.press(cells, chest(), -1, true,
-                LayoutSettings.defaults(), item -> SIXTY_FOUR, 1, false);
-        SortMessages.Message message =
-                assertInstanceOf(SortRun.Outcome.Notice.class, outcome).message();
-        assertEquals("bento-sort.notice.already-arranged", message.key());
+        assertEquals("bento-sort.notice.already-arranged", messageOf(press(cells, -1, true)).key());
     }
 
     @Test
@@ -68,10 +79,8 @@ class SortRunTest {
         while (cells.size() < 27) {
             cells.add(SlotTarget.SlotState.EMPTY);
         }
-        SortRun.Outcome outcome = SortRun.press(cells, chest(), -1, true,
-                LayoutSettings.defaults(), item -> SIXTY_FOUR, 7, false);
-        SortRun.Outcome.Send send = assertInstanceOf(SortRun.Outcome.Send.class, outcome);
-        assertTrue(send.click().cell() >= 0 && send.click().cell() < 27);
+        Click click = firstClick(press(cells, -1, true));
+        assertTrue(click.cell() >= 0 && click.cell() < 27);
     }
 
     @Test
@@ -80,10 +89,7 @@ class SortRunTest {
         for (int index = 0; index < 27; index++) {
             cells.add(new SlotTarget.SlotState(stack("item" + index), 1));
         }
-        SortRun.Outcome outcome = SortRun.press(cells, chest(), -1, true,
-                LayoutSettings.defaults(), item -> SIXTY_FOUR, 1, false);
-        SortMessages.Message message =
-                assertInstanceOf(SortRun.Outcome.Notice.class, outcome).message();
+        SortMessages.Message message = messageOf(press(cells, -1, true));
         assertEquals("bento-sort.notice.does-not-fit", message.key());
         assertEquals(27, message.arguments()[0]);
         assertEquals(9, message.arguments()[1]);
@@ -91,20 +97,14 @@ class SortRunTest {
 
     @Test
     void aBusyCursorIsRefusedBeforeAnythingElse() {
-        SortRun.Outcome outcome = SortRun.press(cells(), chest(), -1, true,
+        SortRun.Start start = SortRun.press(cells(), chest(), -1, true,
                 LayoutSettings.defaults(), item -> SIXTY_FOUR, 1, true);
-        SortMessages.Message message =
-                assertInstanceOf(SortRun.Outcome.Notice.class, outcome).message();
-        assertEquals("bento-sort.notice.cursor-busy", message.key());
+        assertEquals("bento-sort.notice.cursor-busy", messageOf(start).key());
     }
 
     @Test
     void aStripPressWithoutAPointerSaysSo() {
-        SortRun.Outcome outcome = SortRun.press(cells(), chest(), -1, false,
-                LayoutSettings.defaults(), item -> SIXTY_FOUR, 1, false);
-        SortMessages.Message message =
-                assertInstanceOf(SortRun.Outcome.Notice.class, outcome).message();
-        assertEquals("bento-sort.notice.no-strip", message.key());
+        assertEquals("bento-sort.notice.no-strip", messageOf(press(cells(), -1, false)).key());
     }
 
     @Test
@@ -119,11 +119,9 @@ class SortRunTest {
         assertTrue(strip.isPresent());
         List<Integer> stripCells = strip.get().cellIndices();
 
-        SortRun.Outcome outcome = SortRun.press(cells, chest(), 0, false,
-                LayoutSettings.defaults(), item -> SIXTY_FOUR, 3, false);
-        SortRun.Outcome.Send send = assertInstanceOf(SortRun.Outcome.Send.class, outcome);
-        assertTrue(stripCells.contains(send.click().cell()),
-                "click at " + send.click().cell() + " left the strip " + stripCells);
+        Click click = firstClick(press(cells, 0, false));
+        assertTrue(stripCells.contains(click.cell()),
+                "click at " + click.cell() + " left the strip " + stripCells);
     }
 
     @Test
@@ -134,9 +132,6 @@ class SortRunTest {
         while (cells.size() < 27) {
             cells.add(SlotTarget.SlotState.EMPTY);
         }
-        SortRun.Outcome first = SortRun.press(cells, chest(), -1, true,
-                LayoutSettings.defaults(), item -> SIXTY_FOUR, 4, false);
-        Click firstClick = assertInstanceOf(SortRun.Outcome.Send.class, first).click();
-        assertTrue(firstClick.cell() >= 0);
+        assertTrue(firstClick(press(cells, -1, true)).cell() >= 0);
     }
 }

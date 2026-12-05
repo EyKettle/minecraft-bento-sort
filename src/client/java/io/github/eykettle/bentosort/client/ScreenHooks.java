@@ -1,0 +1,248 @@
+package io.github.eykettle.bentosort.client;
+
+import io.github.eykettle.bentosort.click.Click;
+import io.github.eykettle.bentosort.click.ClickButton;
+import io.github.eykettle.bentosort.click.SettleDetector;
+import io.github.eykettle.bentosort.family.StackKey;
+import io.github.eykettle.bentosort.plan.LayoutSettings;
+import io.github.eykettle.bentosort.plan.SlotTarget;
+import io.github.eykettle.bentosort.plan.SortMessages;
+import io.github.eykettle.bentosort.plan.SortRun;
+import io.github.eykettle.bentosort.slots.OwnedSlot;
+import io.github.eykettle.bentosort.slots.SortableArea;
+import java.util.List;
+import java.util.Optional;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
+
+/**
+ * Connects the keys, the screen and the plan.
+ *
+ * <p>Everything that runs while a container is open is hung on the screen rather
+ * than on a global key binding. The game sends key presses to the open screen first
+ * and only feeds {@code KeyMapping} when no screen is up, so a binding's
+ * {@code consumeClick} never fires while the player is looking at a chest — which is
+ * the only time this mod does anything. The screen's own key events are the one place
+ * that sees the press.
+ *
+ * <p>A run lives for one container. It is dropped when the screen closes or the menu
+ * changes, since its remaining clicks were computed from contents that no longer
+ * exist. Clicks go out one per settlement so the server judges each against the
+ * result of the one before it.
+ */
+final class ScreenHooks {
+
+    private ScreenHooks() {
+    }
+
+    /** The run under way, or null when no sort is happening. */
+    private static SortRun run;
+
+    private static SettleDetector settle;
+
+    private static Notice notice;
+
+    private static int containerId = -1;
+
+    private static SortableArea area;
+
+    private static LayoutSettings settings = LayoutSettings.defaults();
+
+    static void install() {
+        ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
+            if (!(screen instanceof AbstractContainerScreen<?> containerScreen)) {
+                return;
+            }
+            Notice panelNotice = new Notice();
+            ScreenEvents.afterForeground(screen).register(
+                    (drawn, graphics, mouseX, mouseY, tickDelta) ->
+                            draw(containerScreen, graphics, panelNotice));
+            ScreenKeyboardEvents.afterKeyPress(screen).register(
+                    (pressed, event) -> onKeyPressed(client, containerScreen, panelNotice, event));
+            ScreenEvents.remove(screen).register(removed -> {
+                panelNotice.clear();
+                run = null;
+                settle = null;
+                area = null;
+                containerId = -1;
+            });
+        });
+        ClientTickEvents.END_CLIENT_TICK.register(ScreenHooks::tick);
+    }
+
+    private static void draw(AbstractContainerScreen<?> screen,
+            GuiGraphicsExtractor graphics, Notice panelNotice) {
+        panelNotice.draw(graphics, Minecraft.getInstance().font,
+                screen.leftPos, screen.topPos, screen.imageWidth);
+    }
+
+    /**
+     * Handles a key press while a container is open.
+     *
+     * <p>A sort already under way swallows its keys: two runs clicking into one
+     * container would each undo the other's work.
+     */
+    private static void onKeyPressed(Minecraft client, AbstractContainerScreen<?> screen,
+            Notice panelNotice, KeyEvent event) {
+        if (run != null) {
+            return;
+        }
+        boolean allMatches = BentoSortClient.sortAll != null
+                && BentoSortClient.sortAll.matches(event);
+        boolean stripMatches = BentoSortClient.sortStrip != null
+                && BentoSortClient.sortStrip.matches(event);
+        BentoSortClient.Press press =
+                BentoSortClient.pressOf(event.hasControlDown(), allMatches, stripMatches);
+        if (press == BentoSortClient.Press.NONE) {
+            return;
+        }
+        notice = panelNotice;
+        start(client, screen, press == BentoSortClient.Press.STRIP);
+    }
+
+    /** Decides what the press asks for and either shows a notice or starts a run. */
+    private static void start(Minecraft client, AbstractContainerScreen<?> screen, boolean strip) {
+        AbstractContainerMenu menu = screen.getMenu();
+        MenuReader.MenuView view = MenuReader.describe(menu, client.player);
+        Optional<SortableArea> chosen = SortableArea.of(
+                view.slots(), hoveredIndex(screen), view.playerContainer());
+        if (chosen.isEmpty()) {
+            notice.show(new SortMessages.Message(
+                    "bento-sort.notice.no-grid"));
+            return;
+        }
+        area = chosen.get();
+        containerId = menu.containerId;
+        List<SlotTarget.SlotState> cells = MenuReader.contents(area, menu);
+        int hoveredCell = HoveredSlot.cellOf(area.slots(), HoveredSlot.hoveredOf(screen));
+        boolean cursorBusy = !menu.getCarried().isEmpty();
+
+        SortRun.Start start = SortRun.press(cells, area, hoveredCell, !strip, settings,
+                stack -> maxStackSizeOf(stack, menu, area), containerId, cursorBusy);
+        if (start instanceof SortRun.Start.Stopped stopped) {
+            notice.show(stopped.message());
+            area = null;
+            containerId = -1;
+            return;
+        }
+        SortRun.Start.Started started = (SortRun.Start.Started) start;
+        settle = new SettleDetector(SETTLE_TIMEOUT_TICKS);
+        run = started.run();
+        dispatch(client, screen, started.first());
+    }
+
+    /** Sends one step's click, or finishes. */
+    private static void dispatch(Minecraft client, AbstractContainerScreen<?> screen,
+            SortRun.Outcome outcome) {
+        if (outcome instanceof SortRun.Outcome.Send send) {
+            sendClick(client, screen, send.click());
+            return;
+        }
+        if (outcome instanceof SortRun.Outcome.Finished) {
+            run = null;
+            settle = null;
+            area = null;
+            containerId = -1;
+            return;
+        }
+        if (outcome instanceof SortRun.Outcome.Notice shown) {
+            notice.show(shown.message());
+            run = null;
+            settle = null;
+            area = null;
+            containerId = -1;
+        }
+    }
+
+    /** Sends one slot click to the server. */
+    private static void sendClick(Minecraft client, AbstractContainerScreen<?> screen, Click click) {
+        int slotId = area.menuIndexOf(click.cell());
+        int button = click.button() == ClickButton.LEFT ? 0 : 1;
+        if (settle != null) {
+            settle.markSent(fingerprint(screen.getMenu()));
+        }
+        client.gameMode.handleContainerInput(
+                screen.getMenu().containerId, slotId, button, ContainerInput.PICKUP, client.player);
+    }
+
+    /** Advances a running sort once per tick. */
+    private static void tick(Minecraft client) {
+        if (run == null || settle == null) {
+            return;
+        }
+        Screen current = client.gui.screen();
+        if (!(current instanceof AbstractContainerScreen<?> screen)) {
+            run = null;
+            settle = null;
+            area = null;
+            containerId = -1;
+            return;
+        }
+        settle.tick();
+        boolean settled = settle.isSettled(fingerprint(screen.getMenu()));
+        SortRun.Outcome outcome = run.step(screen.getMenu().containerId, true, settled);
+        dispatch(client, screen, outcome);
+    }
+
+    /** The index of the menu slot under the pointer, or a negative number for none. */
+    private static int hoveredIndex(AbstractContainerScreen<?> screen) {
+        Slot hovered = HoveredSlot.hoveredOf(screen);
+        return hovered == null ? -1 : hovered.index;
+    }
+
+    /**
+     * What the container looks like now, as text.
+     *
+     * <p>The stack on the cursor is part of it: a click that only picks something up
+     * changes no slot, and a fingerprint that watched slots alone would call that
+     * click never landing.
+     */
+    private static String fingerprint(AbstractContainerMenu menu) {
+        StringBuilder text = new StringBuilder(menu.slots.size() * 8);
+        for (Slot slot : menu.slots) {
+            ItemStack stack = slot.getItem();
+            text.append(stack.isEmpty() ? "-" : Stacks.keyOf(stack).toString())
+                    .append(':')
+                    .append(stack.getCount())
+                    .append('|');
+        }
+        ItemStack carried = menu.getCarried();
+        text.append(carried.isEmpty() ? "-" : Stacks.keyOf(carried).toString())
+                .append(':')
+                .append(carried.getCount());
+        return text.toString();
+    }
+
+    /** How many of this stack kind fit in one cell of this container. */
+    private static int maxStackSizeOf(StackKey stack, AbstractContainerMenu menu,
+            SortableArea area) {
+        for (OwnedSlot owned : area.slots()) {
+            Slot slot = menu.slots.get(owned.menuIndex());
+            if (!slot.getItem().isEmpty() && Stacks.keyOf(slot.getItem()).equals(stack)) {
+                return slot.getMaxStackSize(slot.getItem());
+            }
+        }
+        return DEFAULT_STACK_SIZE;
+    }
+
+    /**
+     * How many ticks to wait for a click's result before moving on.
+     *
+     * <p>Long enough for a slow connection to answer, short enough that a click which
+     * changes nothing does not stall the sort.
+     */
+    private static final int SETTLE_TIMEOUT_TICKS = 20;
+
+    /** The stack size assumed for an item the container has never held. */
+    private static final int DEFAULT_STACK_SIZE = 64;
+}

@@ -4,7 +4,6 @@ import io.github.eykettle.bentosort.family.FamilyResolverChain;
 import io.github.eykettle.bentosort.family.TagIndex;
 import io.github.eykettle.bentosort.layout.ContainerShape;
 import io.github.eykettle.bentosort.layout.RegionLayout;
-import io.github.eykettle.bentosort.layout.RegionLayout;
 import io.github.eykettle.bentosort.layout.RegionWidthPolicy;
 import java.util.List;
 import java.util.Set;
@@ -15,20 +14,21 @@ import java.util.Set;
  *
  * <p>Grouped into one value so a caller hands over one thing: which chain names a
  * family, which order families sit in, which tags are known, which tag prefixes
- * may form a group, and how the container's width is cut. A container shape is not
- * part of it, because the same settings lay out a chest and a hopper the moment a
- * shape arrives.
+ * may form a group, how the container's width is cut, and how tightly a container
+ * with room to spare is packed. A container shape is not part of it, because the
+ * same settings lay out a chest and a hopper the moment a shape arrives.
  */
 public record LayoutSettings(
         FamilyResolverChain families,
         FamilyOrder order,
         TagIndex tags,
         List<String> groupTagPrefixes,
-        RegionWidthPolicy widthPolicy) {
+        RegionWidthPolicy widthPolicy,
+        CompactMode compact) {
 
     public LayoutSettings {
         if (families == null || order == null || tags == null || groupTagPrefixes == null
-                || widthPolicy == null) {
+                || widthPolicy == null || compact == null) {
             throw new IllegalArgumentException("no part of the settings may be null");
         }
         groupTagPrefixes = List.copyOf(groupTagPrefixes);
@@ -41,12 +41,14 @@ public record LayoutSettings(
                 FamilyOrder.empty(),
                 item -> Set.of(),
                 List.of(),
-                RegionWidthPolicy.GREEDY);
+                RegionWidthPolicy.GREEDY,
+                CompactMode.AUTO);
     }
 
     /** A planner for a container of this shape. */
     public LayoutPlanner plannerFor(ContainerShape shape) {
-        return new LayoutPlanner(shape, families, order, tags, groupTagPrefixes, widthPolicy);
+        return new LayoutPlanner(
+                shape, families, order, tags, groupTagPrefixes, widthPolicy, compact);
     }
 
     /** The regions of a container of this shape, cut the way these settings cut them. */

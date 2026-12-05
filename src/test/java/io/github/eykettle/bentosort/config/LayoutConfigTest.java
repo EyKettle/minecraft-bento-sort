@@ -8,6 +8,7 @@ import io.github.eykettle.bentosort.family.ItemId;
 import io.github.eykettle.bentosort.family.TagIndex;
 import io.github.eykettle.bentosort.click.ClickPace;
 import io.github.eykettle.bentosort.layout.RegionWidthPolicy;
+import io.github.eykettle.bentosort.plan.CompactMode;
 import io.github.eykettle.bentosort.plan.LayoutSettings;
 import java.util.List;
 import java.util.Set;
@@ -252,6 +253,7 @@ class LayoutConfigTest {
         LayoutConfig original = new LayoutConfig(
                 RegionWidthPolicy.EVEN,
                 ClickPace.PACED,
+                CompactMode.ALL,
                 true,
                 true,
                 true,
@@ -268,6 +270,38 @@ class LayoutConfigTest {
     }
 
     @Test
+    void theCompactModeIsRead() {
+        LayoutConfig.Parsed parsed = LayoutConfig.parse("{\"compact\": \"family\"}");
+
+        assertTrue(parsed.isClean());
+        assertEquals(CompactMode.FAMILY, parsed.config().compact());
+    }
+
+    @Test
+    void aCompactModeThatIsNotANameKeepsTheDefaultAndSaysSo() {
+        LayoutConfig.Parsed parsed = LayoutConfig.parse("{\"compact\": 3}");
+
+        assertFalse(parsed.isClean());
+        assertEquals(CompactMode.AUTO, parsed.config().compact());
+    }
+
+    @Test
+    void anUnknownCompactModeKeepsTheDefaultAndSaysSo() {
+        LayoutConfig.Parsed parsed = LayoutConfig.parse("{\"compact\": \"dense\"}");
+
+        assertFalse(parsed.isClean());
+        assertEquals(CompactMode.AUTO, parsed.config().compact());
+    }
+
+    @Test
+    void theCompactModeReachesTheSettings() {
+        LayoutSettings settings = LayoutConfig.parse("{\"compact\": \"all\"}")
+                .config().toSettings(NO_TAGS);
+
+        assertEquals(CompactMode.ALL, settings.compact());
+    }
+
+    @Test
     void aMembershipLookupAnswersForTheItemsTheFileNames() {
         LayoutConfig config = LayoutConfig.parse("""
                 {"families": [{"id": "metal", "members": ["minecraft:redstone"]}]}
@@ -281,7 +315,8 @@ class LayoutConfigTest {
     @Test
     void aTagMemberIsRememberedAsATag() {
         LayoutConfig config = new LayoutConfig(
-                RegionWidthPolicy.GREEDY, ClickPace.INSTANT, true, false, true, List.of("c:"),
+                RegionWidthPolicy.GREEDY, ClickPace.INSTANT, CompactMode.AUTO, true, false, true,
+                List.of("c:"),
                 List.of(LayoutConfig.FamilyEntry.of(
                         io.github.eykettle.bentosort.family.FamilyId.of("metals"),
                         List.of("#c:ingots"))));

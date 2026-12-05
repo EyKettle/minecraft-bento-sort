@@ -15,6 +15,7 @@ import io.github.eykettle.bentosort.family.ItemId;
 import io.github.eykettle.bentosort.family.TagFamilyResolver;
 import io.github.eykettle.bentosort.family.TagIndex;
 import io.github.eykettle.bentosort.layout.RegionWidthPolicy;
+import io.github.eykettle.bentosort.plan.CompactMode;
 import io.github.eykettle.bentosort.plan.FamilyOrder;
 import io.github.eykettle.bentosort.plan.LayoutSettings;
 import java.util.ArrayList;
@@ -29,9 +30,10 @@ import java.util.Set;
  *
  * <p>Everything a player can change about a layout lives in one JSON object: which
  * families exist and in what order they sit, which tags and items belong to each,
- * and how the container's width is cut. It is one file because those answers
- * depend on each other — a family is only worth naming if it is also placed in
- * order, and a tag prefix means nothing unless tag resolution is switched on.
+ * how the container's width is cut, and how tightly a container with room to spare
+ * is packed. It is one file because those answers depend on each other — a family is
+ * only worth naming if it is also placed in order, and a tag prefix means nothing
+ * unless tag resolution is switched on.
  *
  * <p>Parsing never throws on a bad file. A configuration is hand-written, so a
  * typo is expected rather than exceptional, and the useful answer is a list of
@@ -42,6 +44,7 @@ import java.util.Set;
 public record LayoutConfig(
         RegionWidthPolicy widthPolicy,
         ClickPace pace,
+        CompactMode compact,
         boolean resolveByTag,
         boolean resolveByTable,
         boolean resolveByName,
@@ -50,6 +53,7 @@ public record LayoutConfig(
 
     private static final String KEY_WIDTH_POLICY = "widthPolicy";
     private static final String KEY_PACE = "pace";
+    private static final String KEY_COMPACT = "compact";
     private static final String KEY_RESOLVERS = "resolvers";
     private static final String KEY_TAG_PREFIXES = "tagPrefixes";
     private static final String KEY_FAMILIES = "families";
@@ -71,6 +75,9 @@ public record LayoutConfig(
         if (pace == null) {
             throw new IllegalArgumentException("pace may not be null");
         }
+        if (compact == null) {
+            throw new IllegalArgumentException("compact may not be null");
+        }
         tagPrefixes = List.copyOf(tagPrefixes);
         families = List.copyOf(families);
     }
@@ -78,7 +85,7 @@ public record LayoutConfig(
     /** The configuration a fresh install reads: names by registry name, greedy width. */
     public static LayoutConfig defaults() {
         return new LayoutConfig(
-                RegionWidthPolicy.GREEDY, ClickPace.INSTANT, false, false, true,
+                RegionWidthPolicy.GREEDY, ClickPace.INSTANT, CompactMode.AUTO, false, false, true,
                 List.of(), List.of());
     }
 
@@ -159,6 +166,7 @@ public record LayoutConfig(
         LayoutConfig fallback = defaults();
         RegionWidthPolicy widthPolicy = readWidthPolicy(root, fallback.widthPolicy(), problems);
         ClickPace pace = readPace(root, fallback.pace(), problems);
+        CompactMode compact = readCompact(root, fallback.compact(), problems);
 
         boolean byTag = fallback.resolveByTag();
         boolean byTable = fallback.resolveByTable();
@@ -195,7 +203,8 @@ public record LayoutConfig(
                 : fallback.families();
 
         return new Parsed(
-                new LayoutConfig(widthPolicy, pace, byTag, byTable, byName, tagPrefixes, families),
+                new LayoutConfig(widthPolicy, pace, compact, byTag, byTable, byName, tagPrefixes,
+                        families),
                 problems);
     }
 
@@ -235,6 +244,26 @@ public record LayoutConfig(
             }
         }
         problems.add("unknown pace \"" + value.getAsString() + "\", keeping " + fallback);
+        return fallback;
+    }
+
+    private static CompactMode readCompact(JsonObject root, CompactMode fallback,
+            List<String> problems) {
+        if (!root.has(KEY_COMPACT)) {
+            return fallback;
+        }
+        JsonElement value = root.get(KEY_COMPACT);
+        if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isString()) {
+            problems.add("\"" + KEY_COMPACT + "\" must be a name, keeping " + fallback);
+            return fallback;
+        }
+        String name = value.getAsString().toUpperCase(Locale.ROOT);
+        for (CompactMode mode : CompactMode.values()) {
+            if (mode.name().equals(name)) {
+                return mode;
+            }
+        }
+        problems.add("unknown compact mode \"" + value.getAsString() + "\", keeping " + fallback);
         return fallback;
     }
 
@@ -316,7 +345,8 @@ public record LayoutConfig(
                 order(),
                 tags,
                 compressedTagPrefixes(),
-                widthPolicy);
+                widthPolicy,
+                compact);
     }
 
     private List<FamilyMembership> memberships() {
@@ -359,6 +389,7 @@ public record LayoutConfig(
         JsonObject root = new JsonObject();
         root.addProperty(KEY_WIDTH_POLICY, widthPolicy.name());
         root.addProperty(KEY_PACE, pace.name());
+        root.addProperty(KEY_COMPACT, compact.name());
         JsonArray resolvers = new JsonArray();
         if (resolveByTag) {
             resolvers.add(TAG);

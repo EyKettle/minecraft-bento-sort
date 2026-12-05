@@ -42,7 +42,8 @@ class SortDecisionTest {
                 FamilyOrder.empty(),
                 item -> Set.of(),
                 List.of(),
-                RegionWidthPolicy.GREEDY);
+                RegionWidthPolicy.GREEDY,
+                CompactMode.AUTO);
     }
 
     private static List<SlotTarget.SlotState> emptyChest() {

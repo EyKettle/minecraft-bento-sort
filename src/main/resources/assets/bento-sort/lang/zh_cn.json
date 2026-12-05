@@ -32,5 +32,11 @@
   "bento-sort.config.pace": "点击节奏",
   "bento-sort.config.pace.tooltip.instant": "瞬间：整份计划在按键的那个 tick 一次发完。",
   "bento-sort.config.pace.tooltip.paced": "漫速：每 tick 一次点击。更慢，但把包分散开。",
-  "bento-sort.key.chord": "Ctrl+%s"
+  "bento-sort.key.chord": "Ctrl+%s",
+  "bento-sort.command.unknown-compact": "未知的压缩模式\"%s\"；可用的是 %s",
+  "bento-sort.command.compact-set": "压缩模式已设为 %s",
+  "bento-sort.config.compact": "压缩强度",
+  "bento-sort.config.compact.tooltip.auto": "自动：只在装不下时才折叠。",
+  "bento-sort.config.compact.tooltip.family": "系列：即使有空位也把同系列折叠到共享区域，让一个系列读作一整块。",
+  "bento-sort.config.compact.tooltip.all": "全部：即使有空位也按标签组折叠，得到最紧凑但仍可辨认的布局。"
 }

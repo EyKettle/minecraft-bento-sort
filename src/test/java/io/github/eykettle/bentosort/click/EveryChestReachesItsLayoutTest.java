@@ -9,6 +9,7 @@ import io.github.eykettle.bentosort.family.FamilyResolverChain;
 import io.github.eykettle.bentosort.family.ItemId;
 import io.github.eykettle.bentosort.family.StackKey;
 import io.github.eykettle.bentosort.layout.ContainerShape;
+import io.github.eykettle.bentosort.plan.CompactMode;
 import io.github.eykettle.bentosort.plan.ContainerContents;
 import io.github.eykettle.bentosort.plan.FamilyOrder;
 import io.github.eykettle.bentosort.plan.LayoutPlanner;
@@ -121,7 +122,8 @@ class EveryChestReachesItsLayoutTest {
         }
         return new LayoutSettings(
                 FamilyResolverChain.defaultOrder(item -> Set.of(), List.of(), table),
-                FamilyOrder.empty(), item -> Set.of(), List.of(), RegionWidthPolicy.GREEDY);
+                FamilyOrder.empty(), item -> Set.of(), List.of(), RegionWidthPolicy.GREEDY,
+                CompactMode.AUTO);
     }
 
     private static String describe(List<SlotTarget.SlotState> cells) {

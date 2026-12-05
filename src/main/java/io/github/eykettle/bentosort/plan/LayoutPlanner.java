@@ -17,14 +17,14 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * Turns a container's contents into a layout, compressing only when it must.
+ * Turns a container's contents into a layout, compressing only as far as it must.
  *
- * <p>Contents are first grouped at {@link CompressionLevel#SEPARATE}, where each
- * item type holds its own region. If that does not fit, every group is regrouped
+ * <p>Contents are grouped at the starting level — {@link CompactMode#AUTO} starts at
+ * {@link CompressionLevel#SEPARATE}, where each item type holds its own region, and
+ * the other modes start further in. If that does not fit, every group is regrouped
  * together at the next level and the container is laid out again; the first level
- * that fits is the layout. Nothing is folded while the container has room, and no
- * level folds only part of the container, so a player who reads one box correctly
- * reads the next box the same way.
+ * that fits is the layout. No level folds only part of the container, so a player
+ * who reads one box correctly reads the next box the same way.
  *
  * <p>Order inside and across groups follows the family order, so two containers
  * holding the same items lay out identically and a player's memory of one
@@ -40,20 +40,34 @@ public final class LayoutPlanner {
     private final FamilyOrder order;
     private final TagIndex tags;
     private final RegionWidthPolicy widthPolicy;
+    private final CompactMode compact;
 
+    /** A planner that folds only when the container has no room. */
     public LayoutPlanner(ContainerShape shape, FamilyResolverChain families, FamilyOrder order,
             TagIndex tags, List<String> groupTagPrefixes, RegionWidthPolicy widthPolicy) {
+        this(shape, families, order, tags, groupTagPrefixes, widthPolicy, CompactMode.AUTO);
+    }
+
+    public LayoutPlanner(ContainerShape shape, FamilyResolverChain families, FamilyOrder order,
+            TagIndex tags, List<String> groupTagPrefixes, RegionWidthPolicy widthPolicy,
+            CompactMode compact) {
         this.shape = shape;
         this.families = families;
         this.order = order;
         this.tags = tags;
         this.groupTagPrefixes = List.copyOf(groupTagPrefixes);
         this.widthPolicy = widthPolicy;
+        this.compact = compact;
     }
 
     /** The width cut this planner lays containers out with. */
     public RegionWidthPolicy widthPolicy() {
         return widthPolicy;
+    }
+
+    /** How tightly this planner packs a container that has room to spare. */
+    public CompactMode compact() {
+        return compact;
     }
 
     /**
@@ -71,12 +85,12 @@ public final class LayoutPlanner {
     }
 
     /**
-     * Lays out {@code contents}, stepping up a compression level each time the
-     * previous one left groups without room.
+     * Lays out {@code contents}, starting at the player's compactness and stepping up
+     * a level each time the previous one left groups without room.
      */
     public Result arrange(List<ItemStackSpec> contents) {
         RegionLayout layout = RegionLayout.of(shape, widthPolicy);
-        CompressionLevel level = CompressionLevel.SEPARATE;
+        CompressionLevel level = compact.startingLevel();
         while (true) {
             Placement attempt = Placement.place(layout, group(contents, level));
             if (attempt.fits()) {
@@ -113,7 +127,7 @@ public final class LayoutPlanner {
             return Optional.empty();
         }
         RegionLayout strip = RegionLayout.of(new ContainerShape(cellCount, 1));
-        CompressionLevel level = CompressionLevel.SEPARATE;
+        CompressionLevel level = compact.startingLevel();
         while (true) {
             Placement attempt = Placement.place(strip, group(contents, level));
             if (attempt.fits()) {

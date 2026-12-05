@@ -6,6 +6,7 @@ import io.github.eykettle.bentosort.config.LayoutConfig;
 import io.github.eykettle.bentosort.family.FamilyId;
 import io.github.eykettle.bentosort.family.ItemId;
 import io.github.eykettle.bentosort.layout.RegionWidthPolicy;
+import io.github.eykettle.bentosort.plan.CompactMode;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -44,6 +45,11 @@ final class Commands {
                                         .executes(ctx -> setPace(
                                                 ctx.getSource(),
                                                 StringArgumentType.getString(ctx, "pace")))))
+                        .then(ClientCommands.literal("compact")
+                                .then(ClientCommands.argument("mode", StringArgumentType.word())
+                                        .executes(ctx -> setCompact(
+                                                ctx.getSource(),
+                                                StringArgumentType.getString(ctx, "mode")))))
                         .then(ClientCommands.literal("family")
                                 .then(ClientCommands.literal("list")
                                         .executes(ctx -> listFamilies(ctx.getSource())))
@@ -81,9 +87,9 @@ final class Commands {
             return 0;
         }
         LayoutConfig config = ModConfig.current();
-        ModConfig.replace(new LayoutConfig(policy, config.pace(), config.resolveByTag(),
-                config.resolveByTable(), config.resolveByName(), config.tagPrefixes(),
-                config.families()));
+        ModConfig.replace(new LayoutConfig(policy, config.pace(), config.compact(),
+                config.resolveByTag(), config.resolveByTable(), config.resolveByName(),
+                config.tagPrefixes(), config.families()));
         source.sendFeedback(Component.translatable("bento-sort.command.width-set", policy.name()));
         return 1;
     }
@@ -98,10 +104,27 @@ final class Commands {
             return 0;
         }
         LayoutConfig config = ModConfig.current();
-        ModConfig.replace(new LayoutConfig(config.widthPolicy(), pace, config.resolveByTag(),
-                config.resolveByTable(), config.resolveByName(), config.tagPrefixes(),
-                config.families()));
+        ModConfig.replace(new LayoutConfig(config.widthPolicy(), pace, config.compact(),
+                config.resolveByTag(), config.resolveByTable(), config.resolveByName(),
+                config.tagPrefixes(), config.families()));
         source.sendFeedback(Component.translatable("bento-sort.command.pace-set", pace.name()));
+        return 1;
+    }
+
+    private static int setCompact(FabricClientCommandSource source, String written) {
+        CompactMode compact;
+        try {
+            compact = CompactMode.valueOf(written.toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            source.sendError(Component.translatable("bento-sort.command.unknown-compact", written,
+                    CompactMode.AUTO + ", " + CompactMode.FAMILY + ", " + CompactMode.ALL));
+            return 0;
+        }
+        LayoutConfig config = ModConfig.current();
+        ModConfig.replace(new LayoutConfig(config.widthPolicy(), config.pace(), compact,
+                config.resolveByTag(), config.resolveByTable(), config.resolveByName(),
+                config.tagPrefixes(), config.families()));
+        source.sendFeedback(Component.translatable("bento-sort.command.compact-set", compact.name()));
         return 1;
     }
 
@@ -132,7 +155,7 @@ final class Commands {
         }
         List<LayoutConfig.FamilyEntry> families = new ArrayList<>(config.families());
         families.add(new LayoutConfig.FamilyEntry(FamilyId.of(id), List.of(), List.of()));
-        ModConfig.replace(new LayoutConfig(config.widthPolicy(), config.pace(),
+        ModConfig.replace(new LayoutConfig(config.widthPolicy(), config.pace(), config.compact(),
                 config.resolveByTag(), config.resolveByTable(), config.resolveByName(),
                 config.tagPrefixes(), families));
         source.sendFeedback(Component.translatable("bento-sort.command.family-added", id,
@@ -148,7 +171,7 @@ final class Commands {
             source.sendError(Component.translatable("bento-sort.command.no-such-family", id));
             return 0;
         }
-        ModConfig.replace(new LayoutConfig(config.widthPolicy(), config.pace(),
+        ModConfig.replace(new LayoutConfig(config.widthPolicy(), config.pace(), config.compact(),
                 config.resolveByTag(), config.resolveByTable(), config.resolveByName(),
                 config.tagPrefixes(), families));
         source.sendFeedback(Component.translatable("bento-sort.command.family-removed", id));
@@ -181,8 +204,8 @@ final class Commands {
             families.set(index, LayoutConfig.FamilyEntry.of(family.id(),
                     appended(family, member)));
             ModConfig.replace(new LayoutConfig(config.widthPolicy(), config.pace(),
-                    config.resolveByTag(), config.resolveByTable(), config.resolveByName(),
-                    config.tagPrefixes(), families));
+                    config.compact(), config.resolveByTag(), config.resolveByTable(),
+                    config.resolveByName(), config.tagPrefixes(), families));
             source.sendFeedback(Component.translatable("bento-sort.command.member-added",
                     member, id));
             return 1;

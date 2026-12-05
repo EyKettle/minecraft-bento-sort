@@ -3,6 +3,7 @@ package io.github.eykettle.bentosort.client;
 import io.github.eykettle.bentosort.click.ClickPace;
 import io.github.eykettle.bentosort.config.LayoutConfig;
 import io.github.eykettle.bentosort.layout.RegionWidthPolicy;
+import io.github.eykettle.bentosort.plan.CompactMode;
 import me.shedaniel.clothconfig2.api.ConfigBuilder;
 import me.shedaniel.clothconfig2.api.ConfigCategory;
 import me.shedaniel.clothconfig2.api.ConfigEntryBuilder;
@@ -12,10 +13,11 @@ import net.minecraft.network.chat.Component;
 /**
  * The screen that holds the settings a player changes with a click.
  *
- * <p>Only the width policy lives here. A family list is a table, and a table would
- * become a screen of nested lists that says less than the file it edits; the
- * commands cover it. What is left is one choice between two arrangements, which is
- * exactly what a config screen is good at.
+ * <p>Only the settings that are a choice from a short list live here. A family list
+ * is a table, and a table would become a screen of nested lists that says less than
+ * the file it edits; the commands cover it. What is left is three choices — how the
+ * width is cut, how fast clicks go out, how tightly a roomy container is packed —
+ * which is exactly what a config screen is good at.
  *
  * <p>This class touches Cloth Config, so nothing may load it until
  * {@link OptionalScreens} has seen that Cloth Config is installed. That is why the
@@ -64,9 +66,24 @@ final class ConfigScreen {
                 .setSaveConsumer(chosenPace -> pace[0] = chosenPace)
                 .build());
 
+        CompactMode[] compact = {current.compact()};
+        general.addEntry(entries
+                .startEnumSelector(
+                        Component.translatable("bento-sort.config.compact"),
+                        CompactMode.class,
+                        current.compact())
+                .setDefaultValue(() -> CompactMode.AUTO)
+                .setTooltip(
+                        Component.translatable("bento-sort.config.compact.tooltip.auto"),
+                        Component.translatable("bento-sort.config.compact.tooltip.family"),
+                        Component.translatable("bento-sort.config.compact.tooltip.all"))
+                .setSaveConsumer(chosenMode -> compact[0] = chosenMode)
+                .build());
+
         builder.setSavingRunnable(() -> ModConfig.replace(new LayoutConfig(
                 chosen[0],
                 pace[0],
+                compact[0],
                 current.resolveByTag(),
                 current.resolveByTable(),
                 current.resolveByName(),

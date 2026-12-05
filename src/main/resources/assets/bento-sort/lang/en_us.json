@@ -32,5 +32,11 @@
   "bento-sort.config.pace": "Click timing",
   "bento-sort.config.pace.tooltip.instant": "Instant: the whole plan goes out at once, in the tick the key is pressed.",
   "bento-sort.config.pace.tooltip.paced": "Paced: one click per tick. Slower, but spreads the packets out.",
-  "bento-sort.key.chord": "Ctrl+%s"
+  "bento-sort.key.chord": "Ctrl+%s",
+  "bento-sort.command.unknown-compact": "Unknown compact mode \"%s\"; the known ones are %s",
+  "bento-sort.command.compact-set": "Compact mode set to %s",
+  "bento-sort.config.compact": "Compacting",
+  "bento-sort.config.compact.tooltip.auto": "Auto: fold only when the container would otherwise not fit.",
+  "bento-sort.config.compact.tooltip.family": "Family: fold a family into shared regions even when there is room, so a family reads as one block.",
+  "bento-sort.config.compact.tooltip.all": "All: fold tag groups even when there is room, for the densest legible layout."
 }

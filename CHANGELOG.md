@@ -5,6 +5,15 @@ that does not have one. The section under a heading is what the GitHub Release
 shows, so it is written for a player deciding whether to update rather than as a
 list of commits.
 
+## [0.2.2] — 2026-12-06
+
+### Fixed
+
+- A shift-click did nothing. Minecraft 26.3 renumbered the mouse buttons,
+  and the click this mod takes over was still recognised by the old number,
+  so no click ever reached it and every shift-click went to the game instead.
+  Managed deposit works again, in any of its three modes.
+
 ## [0.2.1] — 2026-12-06
 
 ### Fixed

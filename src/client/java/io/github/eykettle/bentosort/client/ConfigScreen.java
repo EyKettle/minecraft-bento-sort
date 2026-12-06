@@ -33,6 +33,32 @@ final class ConfigScreen {
     private ConfigScreen() {
     }
 
+    /**
+     * A value an entry writes into and the save reads back.
+     *
+     * <p>Cloth Config hands each entry a consumer while the screen is being built, and
+     * asks for the result when the player saves. Something has to stand between those
+     * two moments, and a lambda cannot write to a local. A one-element array would do
+     * the same job, but an array of a generic type cannot be created without discarding
+     * its type parameter; a named holder keeps it.
+     */
+    private static final class Slot<T> {
+
+        private T value;
+
+        private Slot(T value) {
+            this.value = value;
+        }
+
+        private T get() {
+            return value;
+        }
+
+        private void set(T value) {
+            this.value = value;
+        }
+    }
+
     /** The screen, with the current configuration already in it. */
     static Screen build(Screen parent) {
         LayoutConfig current = ModConfig.current();
@@ -43,7 +69,7 @@ final class ConfigScreen {
         ConfigCategory general = builder.getOrCreateCategory(
                 Component.translatable("bento-sort.config.category.general"));
 
-        RegionWidthPolicy[] chosen = {current.widthPolicy()};
+        Slot<RegionWidthPolicy> chosen = new Slot<>(current.widthPolicy());
         general.addEntry(entries
                 .startEnumSelector(
                         Component.translatable("bento-sort.config.width-policy"),
@@ -53,10 +79,10 @@ final class ConfigScreen {
                 .setEnumNameProvider(Choices::labelOf)
                 .setTooltip(Choices.helpFor(
                         RegionWidthPolicy.values(), "bento-sort.config.width-policy.tooltip."))
-                .setSaveConsumer(policy -> chosen[0] = policy)
+                .setSaveConsumer(chosen::set)
                 .build());
 
-        ClickPace[] pace = {current.pace()};
+        Slot<ClickPace> pace = new Slot<>(current.pace());
         general.addEntry(entries
                 .startEnumSelector(
                         Component.translatable("bento-sort.config.pace"),
@@ -66,10 +92,10 @@ final class ConfigScreen {
                 .setEnumNameProvider(Choices::labelOf)
                 .setTooltip(Choices.helpFor(
                         ClickPace.values(), "bento-sort.config.pace.tooltip."))
-                .setSaveConsumer(chosenPace -> pace[0] = chosenPace)
+                .setSaveConsumer(pace::set)
                 .build());
 
-        CompactMode[] compact = {current.compact()};
+        Slot<CompactMode> compact = new Slot<>(current.compact());
         general.addEntry(entries
                 .startEnumSelector(
                         Component.translatable("bento-sort.config.compact"),
@@ -79,20 +105,20 @@ final class ConfigScreen {
                 .setEnumNameProvider(Choices::labelOf)
                 .setTooltip(Choices.helpFor(
                         CompactMode.values(), "bento-sort.config.compact.tooltip."))
-                .setSaveConsumer(chosenMode -> compact[0] = chosenMode)
+                .setSaveConsumer(compact::set)
                 .build());
 
-        boolean[] sortOnOpen = {current.sortOnOpen()};
+        Slot<Boolean> sortOnOpen = new Slot<>(current.sortOnOpen());
         general.addEntry(entries
                 .startBooleanToggle(
                         Component.translatable("bento-sort.config.sort-on-open"),
                         current.sortOnOpen())
                 .setDefaultValue(false)
                 .setTooltip(Component.translatable("bento-sort.config.sort-on-open.tooltip"))
-                .setSaveConsumer(on -> sortOnOpen[0] = on)
+                .setSaveConsumer(sortOnOpen::set)
                 .build());
 
-        DepositMode[] depositMode = {current.depositMode()};
+        Slot<DepositMode> depositMode = new Slot<>(current.depositMode());
         general.addEntry(entries
                 .startEnumSelector(
                         Component.translatable("bento-sort.config.deposit-mode"),
@@ -102,24 +128,24 @@ final class ConfigScreen {
                 .setEnumNameProvider(Choices::labelOf)
                 .setTooltip(Choices.helpFor(
                         DepositMode.values(), "bento-sort.config.deposit-mode.tooltip."))
-                .setSaveConsumer(chosenMode -> depositMode[0] = chosenMode)
+                .setSaveConsumer(depositMode::set)
                 .build());
 
-        boolean[] sortUnknown = {current.sortUnknownMenus()};
+        Slot<Boolean> sortUnknown = new Slot<>(current.sortUnknownMenus());
         general.addEntry(entries
                 .startBooleanToggle(
                         Component.translatable("bento-sort.config.sort-unknown"),
                         current.sortUnknownMenus())
                 .setDefaultValue(true)
                 .setTooltip(Component.translatable("bento-sort.config.sort-unknown.tooltip"))
-                .setSaveConsumer(on -> sortUnknown[0] = on)
+                .setSaveConsumer(sortUnknown::set)
                 .build());
 
-        List<String>[] familyLines = new List[]{FamilyLines.writeAll(current.families())};
+        Slot<List<String>> familyLines = new Slot<>(FamilyLines.writeAll(current.families()));
         general.addEntry(entries
                 .startStrList(
                         Component.translatable("bento-sort.config.families"),
-                        familyLines[0])
+                        familyLines.get())
                 .setDefaultValue(List.of())
                 .setExpanded(true)
                 .setAddButtonTooltip(Component.translatable("bento-sort.config.families.add"))
@@ -127,7 +153,7 @@ final class ConfigScreen {
                 .setCellErrorSupplier(line -> FamilyLines.problemWith(line)
                         .map(Component::literal))
                 .setTooltip(Component.translatable("bento-sort.config.families.tooltip"))
-                .setSaveConsumer(lines -> familyLines[0] = List.copyOf(lines))
+                .setSaveConsumer(lines -> familyLines.set(List.copyOf(lines)))
                 .build());
 
         builder.setSavingRunnable(() -> {
@@ -137,13 +163,13 @@ final class ConfigScreen {
             // reader follows. A line left blank is dropped silently, because Add
             // produces one.
             List<LayoutConfig.FamilyEntry> families =
-                    FamilyLines.read(familyLines[0], new ArrayList<>());
-            LayoutConfig next = current.withWidthPolicy(chosen[0])
-                    .withPace(pace[0])
-                    .withCompact(compact[0])
-                    .withSortOnOpen(sortOnOpen[0])
-                    .withDepositMode(depositMode[0])
-                    .withSortUnknownMenus(sortUnknown[0])
+                    FamilyLines.read(familyLines.get(), new ArrayList<>());
+            LayoutConfig next = current.withWidthPolicy(chosen.get())
+                    .withPace(pace.get())
+                    .withCompact(compact.get())
+                    .withSortOnOpen(sortOnOpen.get())
+                    .withDepositMode(depositMode.get())
+                    .withSortUnknownMenus(sortUnknown.get())
                     .withFamilies(families);
             ModConfig.replace(next);
         });

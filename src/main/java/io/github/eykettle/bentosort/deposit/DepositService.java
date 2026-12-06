@@ -2,6 +2,8 @@ package io.github.eykettle.bentosort.deposit;
 
 import java.util.List;
 import java.util.Optional;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -37,16 +39,20 @@ public final class DepositService {
     /**
      * Moves the stack at the request's source into the slots it names.
      *
-     * @param menu         the menu the player has open
-     * @param request      what the client asked for
-     * @param firstSlot    the first menu slot the container owns
-     * @param slotCount    how many menu slots the container owns
+     * <p>Which half a slot belongs to is read from the slot's own container rather than
+     * from its position in the menu. Position happens to work for the vanilla menus — the
+     * container's slots come first — but the fact being asked for is ownership, and the
+     * slot already carries it.
+     *
+     * @param menu     the menu the player has open
+     * @param request  what the client asked for
+     * @param player   whose inventory is the source half
      */
-    public static Result apply(AbstractContainerMenu menu, DepositRequest request, int firstSlot,
-            int slotCount) {
-        int lastSlot = firstSlot + slotCount;
+    public static Result apply(AbstractContainerMenu menu, DepositRequest request, Player player) {
+        Inventory inventory = player.getInventory();
         Optional<String> refusal = DepositCheck.refusal(request, menu.containerId,
-                slot -> slot >= firstSlot && slot < lastSlot,
+                slot -> menu.getSlot(slot).container == inventory,
+                slot -> menu.getSlot(slot).container != inventory,
                 slot -> menu.getSlot(slot).hasItem());
         if (refusal.isPresent()) {
             return new Result.Refused(refusal.get());

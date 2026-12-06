@@ -7,12 +7,12 @@ import java.util.List;
  *
  * <p>Slots are named by their menu slot id, which is the number both sides already
  * agree on because they built the same menu. The server does not take the client's
- * word for which of those belong to the container: it re-derives that from the menu
- * itself, so a request naming a player-inventory slot is refused rather than obeyed.
+ * word for which of those belong to which half: it re-derives that from the menu
+ * itself, so a destination in the player's inventory is refused rather than obeyed.
  *
  * @param containerId the menu the client believes is open, re-checked on receipt
- * @param fromSlot    the menu slot holding the stack
- * @param toSlots     the menu slots to fill, in order
+ * @param fromSlot    the menu slot in the player's inventory holding the stack
+ * @param toSlots     the menu slots in the container to fill, in order
  */
 public record DepositRequest(int containerId, int fromSlot, List<Integer> toSlots) {
 

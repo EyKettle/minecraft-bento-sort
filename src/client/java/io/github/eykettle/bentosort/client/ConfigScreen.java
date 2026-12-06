@@ -3,6 +3,7 @@ package io.github.eykettle.bentosort.client;
 import io.github.eykettle.bentosort.click.ClickPace;
 import io.github.eykettle.bentosort.config.FamilyLines;
 import io.github.eykettle.bentosort.config.LayoutConfig;
+import io.github.eykettle.bentosort.deposit.DepositMode;
 import io.github.eykettle.bentosort.layout.RegionWidthPolicy;
 import io.github.eykettle.bentosort.plan.CompactMode;
 import java.util.ArrayList;
@@ -91,14 +92,27 @@ final class ConfigScreen {
                 .setSaveConsumer(on -> sortOnOpen[0] = on)
                 .build());
 
-        boolean[] managedDeposit = {current.managedDeposit()};
+        DepositMode[] depositMode = {current.depositMode()};
+        general.addEntry(entries
+                .startEnumSelector(
+                        Component.translatable("bento-sort.config.deposit-mode"),
+                        DepositMode.class,
+                        current.depositMode())
+                .setDefaultValue(() -> DepositMode.OFF)
+                .setEnumNameProvider(Choices::labelOf)
+                .setTooltip(Choices.helpFor(
+                        DepositMode.values(), "bento-sort.config.deposit-mode.tooltip."))
+                .setSaveConsumer(chosenMode -> depositMode[0] = chosenMode)
+                .build());
+
+        boolean[] sortUnknown = {current.sortUnknownMenus()};
         general.addEntry(entries
                 .startBooleanToggle(
-                        Component.translatable("bento-sort.config.managed-deposit"),
-                        current.managedDeposit())
-                .setDefaultValue(false)
-                .setTooltip(Component.translatable("bento-sort.config.managed-deposit.tooltip"))
-                .setSaveConsumer(on -> managedDeposit[0] = on)
+                        Component.translatable("bento-sort.config.sort-unknown"),
+                        current.sortUnknownMenus())
+                .setDefaultValue(true)
+                .setTooltip(Component.translatable("bento-sort.config.sort-unknown.tooltip"))
+                .setSaveConsumer(on -> sortUnknown[0] = on)
                 .build());
 
         List<String>[] familyLines = new List[]{FamilyLines.writeAll(current.families())};
@@ -128,7 +142,8 @@ final class ConfigScreen {
                     .withPace(pace[0])
                     .withCompact(compact[0])
                     .withSortOnOpen(sortOnOpen[0])
-                    .withManagedDeposit(managedDeposit[0])
+                    .withDepositMode(depositMode[0])
+                    .withSortUnknownMenus(sortUnknown[0])
                     .withFamilies(families);
             ModConfig.replace(next);
         });

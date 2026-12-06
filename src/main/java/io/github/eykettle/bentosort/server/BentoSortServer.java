@@ -44,35 +44,10 @@ public final class BentoSortServer implements ModInitializer {
      */
     private static void handle(DepositPayload payload, ServerPlayer player) {
         DepositRequest request = payload.request();
-        int containerSlots = containerSlotCount(player);
-        if (containerSlots < 1) {
-            LOGGER.debug("deposit dropped: the open menu has no container slots");
-            return;
-        }
         DepositService.Result result =
-                DepositService.apply(player.containerMenu, request, 0, containerSlots);
+                DepositService.apply(player.containerMenu, request, player);
         if (result instanceof DepositService.Result.Refused refused) {
             LOGGER.debug("deposit refused: {}", refused.why());
         }
-    }
-
-    /**
-     * How many menu slots belong to the container, counted by where the player's
-     * inventory starts.
-     *
-     * <p>Counting rather than assuming a number keeps this right for chests, barrels,
-     * shulkers, hoppers and dispensers alike. The container's slots come first in every
-     * vanilla menu; the player's inventory follows. A menu that put them somewhere else
-     * would need this revisited, which is why the mod only offers managed deposit on the
-     * menus it can count this way.
-     */
-    private static int containerSlotCount(ServerPlayer player) {
-        var slots = player.containerMenu.slots;
-        for (int slot = 0; slot < slots.size(); slot++) {
-            if (slots.get(slot).container == player.getInventory()) {
-                return slot;
-            }
-        }
-        return slots.size();
     }
 }

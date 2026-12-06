@@ -7,6 +7,7 @@ import io.github.eykettle.bentosort.config.LayoutConfig;
 import io.github.eykettle.bentosort.family.FamilyId;
 import io.github.eykettle.bentosort.family.ItemId;
 import io.github.eykettle.bentosort.layout.RegionWidthPolicy;
+import io.github.eykettle.bentosort.deposit.DepositMode;
 import io.github.eykettle.bentosort.plan.CompactMode;
 import java.util.ArrayList;
 import java.util.List;
@@ -55,9 +56,14 @@ final class Commands {
                                 .then(ClientCommands.argument("on", BoolArgumentType.bool())
                                         .executes(ctx -> setSortOnOpen(ctx.getSource(),
                                                 BoolArgumentType.getBool(ctx, "on")))))
-                        .then(ClientCommands.literal("managed-deposit")
+                        .then(ClientCommands.literal("deposit-mode")
+                                .then(ClientCommands.argument("mode", StringArgumentType.word())
+                                        .executes(ctx -> setDepositMode(
+                                                ctx.getSource(),
+                                                StringArgumentType.getString(ctx, "mode")))))
+                        .then(ClientCommands.literal("sort-unknown")
                                 .then(ClientCommands.argument("on", BoolArgumentType.bool())
-                                        .executes(ctx -> setManagedDeposit(ctx.getSource(),
+                                        .executes(ctx -> setSortUnknown(ctx.getSource(),
                                                 BoolArgumentType.getBool(ctx, "on")))))
                         .then(ClientCommands.literal("family")
                                 .then(ClientCommands.literal("list")
@@ -122,11 +128,27 @@ final class Commands {
         return 1;
     }
 
-    private static int setManagedDeposit(FabricClientCommandSource source, boolean on) {
-        ModConfig.replace(ModConfig.current().withManagedDeposit(on));
+    private static int setDepositMode(FabricClientCommandSource source, String written) {
+        DepositMode mode;
+        try {
+            mode = DepositMode.valueOf(written.toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            source.sendError(Component.translatable("bento-sort.command.unknown-deposit-mode",
+                    written, DepositMode.ALWAYS + ", " + DepositMode.PERFORMANCE + ", "
+                            + DepositMode.OFF));
+            return 0;
+        }
+        ModConfig.replace(ModConfig.current().withDepositMode(mode));
+        source.sendFeedback(Component.translatable("bento-sort.command.deposit-mode-set",
+                mode.name()));
+        return 1;
+    }
+
+    private static int setSortUnknown(FabricClientCommandSource source, boolean on) {
+        ModConfig.replace(ModConfig.current().withSortUnknownMenus(on));
         source.sendFeedback(Component.translatable(
-                on ? "bento-sort.command.managed-deposit-on"
-                        : "bento-sort.command.managed-deposit-off"));
+                on ? "bento-sort.command.sort-unknown-on"
+                        : "bento-sort.command.sort-unknown-off"));
         return 1;
     }
 

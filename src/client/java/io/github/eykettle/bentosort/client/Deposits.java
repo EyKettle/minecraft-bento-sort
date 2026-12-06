@@ -1,9 +1,12 @@
 package io.github.eykettle.bentosort.client;
 
+import io.github.eykettle.bentosort.deposit.DepositMode;
 import io.github.eykettle.bentosort.deposit.DepositPayload;
 import io.github.eykettle.bentosort.deposit.DepositPlanner;
 import io.github.eykettle.bentosort.deposit.DepositRoute;
 import io.github.eykettle.bentosort.plan.SlotTarget;
+import io.github.eykettle.bentosort.slots.MenuKind;
+import io.github.eykettle.bentosort.slots.OpenedMenu;
 import io.github.eykettle.bentosort.slots.SortableArea;
 import java.util.List;
 import java.util.Optional;
@@ -17,10 +20,12 @@ import net.minecraft.world.item.ItemStack;
 /**
  * Turns a shift-click into a deposit that lands where the layout says it belongs.
  *
- * <p>Only a container slot counts. A shift-click on the player's own inventory moves a
- * stack *out* of the container, which is a withdrawal, and a deposit is the other
- * direction; managing withdrawals would mean deciding what the player's inventory should
- * look like, which is theirs and not this mod's.
+ * <p>A deposit takes a stack from the player's own inventory and puts it in the
+ * container. The click whose source is the player's half of the menu is the one that does
+ * that: the game pushes a container slot toward the player and a player slot toward the
+ * container, so the direction is read off which half the pointer is in rather than
+ * assumed. A click that moves a stack *out* of the container is a withdrawal, and the
+ * player's inventory is theirs to arrange.
  *
  * <p>Which route the click takes is {@link DepositRoute}'s answer, and the fact it needs
  * — whether the other side has this mod — comes from the connection. That is why the
@@ -57,20 +62,35 @@ final class Deposits {
             return false;
         }
         Minecraft client = Minecraft.getInstance();
-        if (client.player == null || !ModConfig.settings().managedDeposit()) {
+        if (client.player == null
+                || ModConfig.settings().depositMode() == DepositMode.OFF) {
             return false;
         }
         Slot hovered = HoveredSlot.hoveredOf(screen);
-        if (hovered == null || hovered.container == client.player.getInventory()) {
+        if (hovered == null) {
+            return false;
+        }
+        // A deposit goes from the player's own inventory into the container, so the
+        // stack being deposited is in the player's half of the menu and the slot the
+        // pointer is over is the one it is leaving. The container the stack goes to is
+        // then the one that is not the player's — never the slot under the pointer.
+        if (hovered.container != client.player.getInventory()) {
             return false;
         }
         // The same gate the key press goes through. A crafting grid accepts any item and
         // forms a rectangle, so nothing about the slots themselves says it is off limits;
-        // only the gate knows that, which is why every caller asks it.
-        if (!(MenuKinds.reach(screen, hovered.index) instanceof MenuKinds.Reach.Area allowed)) {
+        // only the gate knows that, which is why every caller asks it. The pointer is
+        // passed as absent on purpose: the container meant is the one that is not the
+        // player's, and the pointer is over the player's own half by definition here.
+        OpenedMenu opened = MenuReader.read(screen.getMenu(), client.player);
+        if (opened.kind() == MenuKind.OWN_INVENTORY) {
             return false;
         }
-        DepositRoute route = DepositRoute.choose(true,
+        Optional<SortableArea> allowed = Refusals.area(opened, -1, ModConfig.settings());
+        if (allowed.isEmpty()) {
+            return false;
+        }
+        DepositRoute route = DepositRoute.choose(ModConfig.settings().depositMode(),
                 ClientPlayNetworking.canSend(DepositPayload.TYPE));
         if (route == DepositRoute.CLIENT) {
             // The click goes through as vanilla, and the sort that follows puts the stack
@@ -82,7 +102,7 @@ final class Deposits {
         if (route == DepositRoute.VANILLA) {
             return false;
         }
-        return send(screen.getMenu(), allowed.area(), hovered);
+        return send(screen.getMenu(), allowed.get(), hovered);
     }
 
     /**

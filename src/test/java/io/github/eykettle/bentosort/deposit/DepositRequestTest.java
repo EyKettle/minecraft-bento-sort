@@ -19,18 +19,6 @@ import org.junit.jupiter.api.Test;
 class DepositRequestTest {
 
     @Test
-    void managedDepositOffLeavesTheClickAlone() {
-        assertEquals(DepositRoute.VANILLA, DepositRoute.choose(false, false));
-        assertEquals(DepositRoute.VANILLA, DepositRoute.choose(false, true));
-    }
-
-    @Test
-    void managedDepositOnTakesTheServerRouteOnlyWhenTheOtherSideHasTheMod() {
-        assertEquals(DepositRoute.SERVER, DepositRoute.choose(true, true));
-        assertEquals(DepositRoute.CLIENT, DepositRoute.choose(true, false));
-    }
-
-    @Test
     void aRequestThatNamesTargetsSaysSo() {
         assertTrue(new DepositRequest(3, 0, List.of(1, 2, 5)).hasTargets());
         assertFalse(new DepositRequest(3, 0, List.of()).hasTargets());

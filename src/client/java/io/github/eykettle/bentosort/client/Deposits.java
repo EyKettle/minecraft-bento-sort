@@ -60,9 +60,14 @@ final class Deposits {
         if (client.player == null || !ModConfig.settings().managedDeposit()) {
             return false;
         }
-        AbstractContainerMenu menu = screen.getMenu();
         Slot hovered = HoveredSlot.hoveredOf(screen);
         if (hovered == null || hovered.container == client.player.getInventory()) {
+            return false;
+        }
+        // The same gate the key press goes through. A crafting grid accepts any item and
+        // forms a rectangle, so nothing about the slots themselves says it is off limits;
+        // only the gate knows that, which is why every caller asks it.
+        if (!(MenuKinds.reach(screen, hovered.index) instanceof MenuKinds.Reach.Area allowed)) {
             return false;
         }
         DepositRoute route = DepositRoute.choose(true,
@@ -77,7 +82,7 @@ final class Deposits {
         if (route == DepositRoute.VANILLA) {
             return false;
         }
-        return send(menu, hovered);
+        return send(screen.getMenu(), allowed.area(), hovered);
     }
 
     /**
@@ -102,12 +107,7 @@ final class Deposits {
      * at all would leave them wondering whether the mod is working. The stack going
      * wherever vanilla puts it is still better than the stack going nowhere.
      */
-    private static boolean send(AbstractContainerMenu menu, Slot source) {
-        Optional<SortableArea> chosen = areaOf(menu);
-        if (chosen.isEmpty()) {
-            return false;
-        }
-        SortableArea area = chosen.get();
+    private static boolean send(AbstractContainerMenu menu, SortableArea area, Slot source) {
         List<SlotTarget.SlotState> cells = MenuReader.contents(area, menu);
         ItemStack stack = source.getItem();
         Optional<List<Integer>> cellsWanted = DepositPlanner.cellsFor(
@@ -121,15 +121,5 @@ final class Deposits {
                 .toList();
         ClientPlayNetworking.send(new DepositPayload(menu.containerId, source.index, menuSlots));
         return true;
-    }
-
-    /** The area the whole container forms, which is what a deposit is planned against. */
-    private static Optional<SortableArea> areaOf(AbstractContainerMenu menu) {
-        Minecraft client = Minecraft.getInstance();
-        if (client.player == null) {
-            return Optional.empty();
-        }
-        MenuReader.MenuView view = MenuReader.describe(menu, client.player);
-        return SortableArea.of(view.slots(), -1, view.playerContainer());
     }
 }

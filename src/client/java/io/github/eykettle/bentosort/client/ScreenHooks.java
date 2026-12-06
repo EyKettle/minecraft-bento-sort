@@ -12,7 +12,6 @@ import io.github.eykettle.bentosort.plan.SortRun;
 import io.github.eykettle.bentosort.slots.OwnedSlot;
 import io.github.eykettle.bentosort.slots.SortableArea;
 import java.util.List;
-import java.util.Optional;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
@@ -174,22 +173,14 @@ final class ScreenHooks {
             return;
         }
         AbstractContainerMenu menu = screen.getMenu();
-        if (!MenuKinds.sortable(menu)) {
+        MenuKinds.Reach reach = MenuKinds.reach(screen, hoveredIndex(screen));
+        if (!(reach instanceof MenuKinds.Reach.Area chosen)) {
             if (announce) {
-                notice.show(new SortMessages.Message("bento-sort.notice.not-storage"));
+                notice.show(refusal(reach));
             }
             return;
         }
-        MenuReader.MenuView view = MenuReader.describe(menu, client.player);
-        Optional<SortableArea> chosen = SortableArea.of(
-                view.slots(), hoveredIndex(screen), view.playerContainer());
-        if (chosen.isEmpty()) {
-            if (announce) {
-                notice.show(new SortMessages.Message("bento-sort.notice.no-grid"));
-            }
-            return;
-        }
-        area = chosen.get();
+        area = chosen.area();
         containerId = menu.containerId;
         List<SlotTarget.SlotState> cells = MenuReader.contents(area, menu);
         int hoveredCell = HoveredSlot.cellOf(area.slots(), HoveredSlot.hoveredOf(screen));
@@ -212,6 +203,20 @@ final class ScreenHooks {
         run = started.run();
         dispatch(client, screen, started.first());
         drain(client, screen);
+    }
+
+    /**
+     * The words that go with a screen this mod will not touch.
+     *
+     * <p>A container whose slots do not line up gets its own sentence, because the
+     * player may still expect that one to sort and needs to know why it did not. The
+     * other two are the screens this mod never acts on, and one sentence covers both.
+     */
+    private static SortMessages.Message refusal(MenuKinds.Reach reach) {
+        if (reach instanceof MenuKinds.Reach.NoGrid) {
+            return new SortMessages.Message("bento-sort.notice.no-grid");
+        }
+        return new SortMessages.Message("bento-sort.notice.not-storage");
     }
 
     /**
@@ -354,7 +359,7 @@ final class ScreenHooks {
         }
         Screen current = client.gui.screen();
         if (!(current instanceof AbstractContainerScreen<?> screen)
-                || !MenuKinds.sortsOnOpen(screen)
+                || !(MenuKinds.reach(screen, -1) instanceof MenuKinds.Reach.Area)
                 || !screen.getMenu().getCarried().isEmpty()) {
             openGate = null;
             return;

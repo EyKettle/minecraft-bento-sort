@@ -1,6 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "bento-sort",
+  "icon": "assets/icon.png",
   "name": "Bento Sort",
   "version": "${version}",
   "description": "Arranges a container into three-cell regions so an item never drifts to the other side of a row.",

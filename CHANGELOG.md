@@ -5,6 +5,20 @@ that does not have one. The section under a heading is what the GitHub Release
 shows, so it is written for a player deciding whether to update rather than as a
 list of commits.
 
+## [0.2.3] — 2026-12-06
+
+### Fixed
+
+- Sorting a container that held a bundle could lose items: the game hands a bundle
+  whatever stack is clicked onto it instead of swapping, so the sort put stacks
+  inside the bundle and left the cells they were meant for empty. A slot holding a
+  bundle or a shulker box now stays where it is, and the rest of the container is
+  arranged around it. On by default; turn it off with `guardBundles` in
+  `config/bento-sort.json`, `/bentosort guard-bundles off`, or the settings screen.
+- A family's members kept the order they were written in. Listing an item before a
+  tag was rewritten to put the tag first the next time the settings screen saved,
+  so a player's own line came back changed.
+
 ## [0.2.2] — 2026-12-06
 
 ### Fixed

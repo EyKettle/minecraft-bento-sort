@@ -173,7 +173,7 @@ modrinth {
     gameVersions.set(listOf(minecraftVersion))
     loaders.set(listOf("fabric"))
 
-    environment.set("client_only")
+    environment.set("client_only_server_optional")
     versionType.set(modrinthVersionType(modVersion))
 
     changelog.set(providers.provider { changelogFor(modVersion) })

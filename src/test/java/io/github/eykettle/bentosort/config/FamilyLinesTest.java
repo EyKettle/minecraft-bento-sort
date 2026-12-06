@@ -33,6 +33,16 @@ class FamilyLinesTest {
     }
 
     @Test
+    void aLineThePlayerWroteWithItemsFirstComesBackTheWayTheyWroteIt() {
+        String line = "iron = minecraft:iron_ingot, #c:ingots/iron, minecraft:iron_block";
+
+        List<LayoutConfig.FamilyEntry> read =
+                FamilyLines.read(List.of(line), new ArrayList<>());
+
+        assertEquals(line, FamilyLines.writeAll(read).getFirst());
+    }
+
+    @Test
     void aFamilyWithNoMembersIsJustItsId() {
         LayoutConfig.FamilyEntry empty = new LayoutConfig.FamilyEntry(
                 FamilyId.of("gold"), List.of(), List.of());

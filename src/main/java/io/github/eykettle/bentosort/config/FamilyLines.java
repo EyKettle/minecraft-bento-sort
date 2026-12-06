@@ -36,10 +36,7 @@ public final class FamilyLines {
     /** One family as a line, in the notation {@link #read} reads back. */
     public static String write(LayoutConfig.FamilyEntry family) {
         List<String> members = new ArrayList<>();
-        family.tagMembers().forEach(tag -> members.add(TAG_MARK + tag));
-        for (ItemId item : family.itemMembers()) {
-            members.add(item.toString());
-        }
+        members.addAll(family.writtenOrder());
         if (members.isEmpty()) {
             return family.id().value();
         }

@@ -174,9 +174,7 @@ final class Commands {
         }
         for (int index = 0; index < families.size(); index++) {
             LayoutConfig.FamilyEntry family = families.get(index);
-            List<String> members = new ArrayList<>();
-            family.tagMembers().forEach(tag -> members.add("#" + tag));
-            family.itemMembers().forEach(item -> members.add(item.toString()));
+            List<String> members = new ArrayList<>(family.writtenOrder());
             source.sendFeedback(Component.translatable("bento-sort.command.family-line",
                     index + 1, family.id().value(), String.join(", ", members)));
         }
@@ -247,9 +245,7 @@ final class Commands {
     }
 
     private static List<String> appended(LayoutConfig.FamilyEntry family, String member) {
-        List<String> members = new ArrayList<>();
-        family.tagMembers().forEach(tag -> members.add("#" + tag));
-        family.itemMembers().forEach(item -> members.add(item.toString()));
+        List<String> members = new ArrayList<>(family.writtenOrder());
         members.add(member);
         return members;
     }

@@ -103,8 +103,15 @@ public record LayoutConfig(
      * <p>A family's position in the configuration's list is its position in the
      * container, so the list is an order as well as a membership table. A tag
      * member claims every item carrying that tag; an item member claims one item.
+     *
+     * <p>The members keep the order they were written in, tags and items interleaved.
+     * That order is the record's fourth component because nothing else can carry it:
+     * splitting the members into a tag list and an item list keeps each list's order
+     * and loses the order between them, and a round trip through the settings screen
+     * would then hand the player back a line they did not write.
      */
-    public record FamilyEntry(FamilyId id, List<String> tagMembers, List<ItemId> itemMembers) {
+    public record FamilyEntry(FamilyId id, List<String> tagMembers, List<ItemId> itemMembers,
+            List<String> writtenOrder) {
 
         public FamilyEntry {
             if (id == null) {
@@ -112,20 +119,49 @@ public record LayoutConfig(
             }
             tagMembers = List.copyOf(tagMembers);
             itemMembers = List.copyOf(itemMembers);
+            writtenOrder = List.copyOf(writtenOrder);
+        }
+
+        /**
+         * A family whose members are given as the tags and items a caller holds apart.
+         *
+         * <p>The interleaved order is rebuilt as every tag followed by every item,
+         * which is the best this constructor can know: the caller kept them in two
+         * lists, so the order between the two was never recorded. A caller that knows
+         * the order a player wrote uses {@link #of}.
+         */
+        public FamilyEntry(FamilyId id, List<String> tagMembers, List<ItemId> itemMembers) {
+            this(id, tagMembers, itemMembers, interleave(tagMembers, itemMembers));
+        }
+
+        private static List<String> interleave(List<String> tagMembers,
+                List<ItemId> itemMembers) {
+            List<String> members = new ArrayList<>(tagMembers.size() + itemMembers.size());
+            tagMembers.forEach(tag -> members.add(TAG_MARK + tag));
+            itemMembers.forEach(item -> members.add(item.toString()));
+            return members;
         }
 
         /** The members in the order they were written, tags and items interleaved. */
         public static FamilyEntry of(FamilyId id, List<String> members) {
             List<String> tags = new ArrayList<>(members.size());
             List<ItemId> items = new ArrayList<>(members.size());
+            List<String> order = new ArrayList<>(members.size());
             for (String member : members) {
+                if (member == null || member.isBlank()) {
+                    continue;
+                }
                 if (member.startsWith(TAG_MARK)) {
-                    tags.add(member.substring(TAG_MARK.length()));
+                    String tag = member.substring(TAG_MARK.length());
+                    tags.add(tag);
+                    order.add(TAG_MARK + tag);
                 } else {
-                    items.add(ItemId.parse(member));
+                    ItemId item = ItemId.parse(member);
+                    items.add(item);
+                    order.add(item.toString());
                 }
             }
-            return new FamilyEntry(id, tags, items);
+            return new FamilyEntry(id, tags, items, order);
         }
     }
 
@@ -528,8 +564,7 @@ public record LayoutConfig(
             JsonObject entry = new JsonObject();
             entry.addProperty(KEY_FAMILY_ID, family.id().value());
             JsonArray members = new JsonArray();
-            family.tagMembers().forEach(tag -> members.add(TAG_MARK + tag));
-            family.itemMembers().forEach(item -> members.add(item.toString()));
+            family.writtenOrder().forEach(members::add);
             entry.add(KEY_MEMBERS, members);
             familyArray.add(entry);
         }

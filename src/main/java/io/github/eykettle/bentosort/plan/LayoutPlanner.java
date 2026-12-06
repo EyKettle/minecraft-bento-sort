@@ -41,16 +41,26 @@ public final class LayoutPlanner {
     private final TagIndex tags;
     private final RegionWidthPolicy widthPolicy;
     private final CompactMode compact;
+    private final ItemGroups itemGroups;
+
+    /** A planner that folds only when the container has no room, and knows no categories. */
+    public LayoutPlanner(ContainerShape shape, FamilyResolverChain families, FamilyOrder order,
+            TagIndex tags, List<String> groupTagPrefixes, RegionWidthPolicy widthPolicy) {
+        this(shape, families, order, tags, groupTagPrefixes, widthPolicy, CompactMode.AUTO,
+                ItemGroups.NONE);
+    }
 
     /** A planner that folds only when the container has no room. */
     public LayoutPlanner(ContainerShape shape, FamilyResolverChain families, FamilyOrder order,
-            TagIndex tags, List<String> groupTagPrefixes, RegionWidthPolicy widthPolicy) {
-        this(shape, families, order, tags, groupTagPrefixes, widthPolicy, CompactMode.AUTO);
+            TagIndex tags, List<String> groupTagPrefixes, RegionWidthPolicy widthPolicy,
+            CompactMode compact) {
+        this(shape, families, order, tags, groupTagPrefixes, widthPolicy, compact,
+                ItemGroups.NONE);
     }
 
     public LayoutPlanner(ContainerShape shape, FamilyResolverChain families, FamilyOrder order,
             TagIndex tags, List<String> groupTagPrefixes, RegionWidthPolicy widthPolicy,
-            CompactMode compact) {
+            CompactMode compact, ItemGroups groups) {
         this.shape = shape;
         this.families = families;
         this.order = order;
@@ -58,6 +68,7 @@ public final class LayoutPlanner {
         this.groupTagPrefixes = List.copyOf(groupTagPrefixes);
         this.widthPolicy = widthPolicy;
         this.compact = compact;
+        this.itemGroups = groups;
     }
 
     /** The width cut this planner lays containers out with. */
@@ -177,12 +188,28 @@ public final class LayoutPlanner {
                         "no resolver in the chain names a family for " + item));
     }
 
+    /**
+     * The group an item joins at one compression level.
+     *
+     * <p>At {@link CompressionLevel#TAG_GROUP} the widest grouping the player asked for
+     * is the one that covers the most ground: a configured tag prefix when the player
+     * wrote one, then the game's own category page, then the family. The order matters:
+     * a tag says what a player organised the item into, a page says what the game calls
+     * it, and a family is only the name it happens to start with.
+     */
     private String groupKeyAt(StackKey stack, FamilyId family, CompressionLevel level) {
         return switch (level) {
             case SEPARATE -> stack.toString();
             case FAMILY -> family.toString();
-            case TAG_GROUP -> tagGroupOf(stack.item()).orElse(family.toString());
+            case TAG_GROUP -> tagGroupOf(stack.item())
+                    .or(() -> pageGroupOf(stack.item()))
+                    .orElse(family.toString());
         };
+    }
+
+    /** The category page this item is shown under, when the game names one. */
+    private Optional<String> pageGroupOf(ItemId item) {
+        return itemGroups.pagesOf(item).stream().findFirst();
     }
     private Optional<String> tagGroupOf(ItemId item) {
         Set<String> itemTags = tags.tagsOf(item);

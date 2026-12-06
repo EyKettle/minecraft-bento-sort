@@ -9,7 +9,9 @@ import io.github.eykettle.bentosort.family.TagIndex;
 import io.github.eykettle.bentosort.click.ClickPace;
 import io.github.eykettle.bentosort.layout.RegionWidthPolicy;
 import io.github.eykettle.bentosort.plan.CompactMode;
+import io.github.eykettle.bentosort.plan.ItemGroups;
 import io.github.eykettle.bentosort.plan.LayoutSettings;
+import io.github.eykettle.bentosort.deposit.DepositMode;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -195,7 +197,7 @@ class LayoutConfigTest {
                 {"widthPolicy": "even", "resolvers": ["tag", "name"], "tagPrefixes": ["c:"]}
                 """).config();
 
-        LayoutSettings settings = config.toSettings(NO_TAGS);
+        LayoutSettings settings = config.toSettings(NO_TAGS, ItemGroups.NONE);
 
         assertEquals(RegionWidthPolicy.EVEN, settings.widthPolicy());
         assertEquals(List.of("c:"), settings.groupTagPrefixes());
@@ -209,7 +211,7 @@ class LayoutConfigTest {
                  "families": [{"id": "metal", "members": ["minecraft:redstone"]}]}
                 """).config();
 
-        LayoutSettings settings = config.toSettings(NO_TAGS);
+        LayoutSettings settings = config.toSettings(NO_TAGS, ItemGroups.NONE);
 
         assertEquals("metal",
                 settings.families().resolve(ItemId.parse("minecraft:redstone")).orElseThrow()
@@ -225,7 +227,7 @@ class LayoutConfigTest {
                 {"resolvers": ["tag", "name"], "tagPrefixes": ["c:ingots/"]}
                 """).config();
 
-        LayoutSettings settings = config.toSettings(tags);
+        LayoutSettings settings = config.toSettings(tags, ItemGroups.NONE);
 
         assertEquals("iron",
                 settings.families().resolve(ItemId.parse("minecraft:iron_ingot")).orElseThrow()
@@ -239,7 +241,7 @@ class LayoutConfigTest {
                  "families": [{"id": "metal", "members": ["minecraft:redstone"]}]}
                 """).config();
 
-        LayoutSettings settings = config.toSettings(NO_TAGS);
+        LayoutSettings settings = config.toSettings(NO_TAGS, ItemGroups.NONE);
 
         // The name resolver names a family after the item's whole registry name, so
         // the namespace is part of the family and two mods' "iron_ingot" stay apart.
@@ -255,6 +257,7 @@ class LayoutConfigTest {
                 ClickPace.PACED,
                 CompactMode.ALL,
                 true,
+                DepositMode.ALWAYS,
                 true,
                 true,
                 true,
@@ -294,44 +297,55 @@ class LayoutConfigTest {
     }
 
     @Test
-    void managedDepositIsOffUnlessTheFileSaysOtherwise() {
-        assertFalse(LayoutConfig.defaults().managedDeposit(),
+    void depositModeIsOffUnlessTheFileSaysOtherwise() {
+        assertEquals(DepositMode.OFF, LayoutConfig.defaults().depositMode(),
                 "a fresh install leaves a shift-click exactly where the game puts it");
     }
 
     @Test
-    void managedDepositIsRead() {
-        LayoutConfig.Parsed parsed = LayoutConfig.parse("{\"managedDeposit\": true}");
+    void depositModeIsRead() {
+        LayoutConfig.Parsed parsed = LayoutConfig.parse("{\"depositMode\": \"ALWAYS\"}");
 
         assertTrue(parsed.isClean(), parsed.problems().toString());
-        assertTrue(parsed.config().managedDeposit());
+        assertEquals(DepositMode.ALWAYS, parsed.config().depositMode());
     }
 
     @Test
-    void managedDepositReachesTheSettings() {
-        LayoutConfig.Parsed parsed = LayoutConfig.parse("{\"managedDeposit\": true}");
+    void depositModeReachesTheSettings() {
+        LayoutConfig.Parsed parsed = LayoutConfig.parse("{\"depositMode\": \"ALWAYS\"}");
 
-        assertTrue(parsed.config().toSettings(item -> Set.of()).managedDeposit(),
+        assertEquals(DepositMode.ALWAYS,
+                parsed.config().toSettings(item -> Set.of(), ItemGroups.NONE).depositMode(),
                 "the screen that intercepts a shift-click reads this one value");
     }
 
     @Test
-    void aManagedDepositThatIsNotABooleanKeepsTheDefaultAndSaysSo() {
-        LayoutConfig.Parsed parsed = LayoutConfig.parse("{\"managedDeposit\": \"yes\"}");
+    void aDepositModeThatIsNotANameKeepsTheDefaultAndSaysSo() {
+        LayoutConfig.Parsed parsed = LayoutConfig.parse("{\"depositMode\": true}");
 
-        assertFalse(parsed.config().managedDeposit());
+        assertEquals(DepositMode.OFF, parsed.config().depositMode());
         assertFalse(parsed.isClean());
+    }
+
+    @Test
+    void anUnknownDepositModeKeepsTheDefaultAndSaysSo() {
+        LayoutConfig.Parsed parsed = LayoutConfig.parse("{\"depositMode\": \"SOMETIMES\"}");
+
+        assertEquals(DepositMode.OFF, parsed.config().depositMode());
+        assertFalse(parsed.isClean());
+        assertTrue(parsed.problems().get(0).contains("SOMETIMES"), parsed.problems().toString());
     }
 
     @Test
     void changingOneSettingLeavesTheOthersAlone() {
         LayoutConfig before = LayoutConfig.parse(
-                "{\"managedDeposit\": true, \"sortOnOpen\": true, \"pace\": \"PACED\"}")
+                "{\"depositMode\": \"ALWAYS\", \"sortOnOpen\": true, \"pace\": \"PACED\"}")
                 .config();
 
         LayoutConfig after = before.withCompact(CompactMode.ALL);
 
-        assertTrue(after.managedDeposit(), "a command for one setting must not reset another");
+        assertEquals(DepositMode.ALWAYS, after.depositMode(),
+                "a command for one setting must not reset another");
         assertTrue(after.sortOnOpen());
         assertEquals(ClickPace.PACED, after.pace());
     }
@@ -363,7 +377,7 @@ class LayoutConfigTest {
     @Test
     void theCompactModeReachesTheSettings() {
         LayoutSettings settings = LayoutConfig.parse("{\"compact\": \"all\"}")
-                .config().toSettings(NO_TAGS);
+                .config().toSettings(NO_TAGS, ItemGroups.NONE);
 
         assertEquals(CompactMode.ALL, settings.compact());
     }
@@ -382,8 +396,8 @@ class LayoutConfigTest {
     @Test
     void aTagMemberIsRememberedAsATag() {
         LayoutConfig config = new LayoutConfig(
-                RegionWidthPolicy.GREEDY, ClickPace.INSTANT, CompactMode.AUTO, false, false, true,
-                false, true,
+                RegionWidthPolicy.GREEDY, ClickPace.INSTANT, CompactMode.AUTO, false,
+                DepositMode.OFF, true, false, false, true,
                 List.of("c:"),
                 List.of(LayoutConfig.FamilyEntry.of(
                         io.github.eykettle.bentosort.family.FamilyId.of("metals"),

@@ -3,6 +3,7 @@ package io.github.eykettle.bentosort.client;
 import com.google.gson.JsonParseException;
 import io.github.eykettle.bentosort.click.ClickPace;
 import io.github.eykettle.bentosort.config.LayoutConfig;
+import io.github.eykettle.bentosort.plan.ItemGroups;
 import io.github.eykettle.bentosort.plan.LayoutSettings;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -27,11 +28,33 @@ final class ModConfig {
 
     private static final String FILE_NAME = "bento-sort.json";
 
+    /** The game's category pages, which the configuration cannot be read without. */
+    private static ItemGroups pages = ItemGroups.NONE;
+
     private static LayoutConfig config = LayoutConfig.defaults();
-    private static LayoutSettings settings = config.toSettings(item -> Set.of());
+    private static LayoutSettings settings = config.toSettings(item -> Set.of(),
+            ItemGroups.NONE);
     private static List<String> problems = List.of();
 
     private ModConfig() {
+    }
+
+    /**
+     * Tells the configuration where the game's category pages are.
+     *
+     * <p>Called once at client start, before the file is read: a configuration is
+     * turned into settings when it is loaded, and settings carry the pages so a sort
+     * never has to ask the game what an item is. A load that has already happened is
+     * redone, so a file read before this call does not keep the empty pages.
+     */
+    static void usePages(ItemGroups source) {
+        pages = source;
+        settings = config.toSettings(Stacks::tagsOf, pages);
+    }
+
+    /** The pages the loaded configuration was built with. */
+    static ItemGroups pages() {
+        return pages;
     }
 
     /** The settings every sort should use. */
@@ -58,7 +81,7 @@ final class ModConfig {
         Path path = path();
         if (!Files.exists(path)) {
             config = LayoutConfig.defaults();
-            settings = config.toSettings(Stacks::tagsOf);
+            settings = config.toSettings(Stacks::tagsOf, pages);
             problems = List.of();
             write();
             return problems;
@@ -68,11 +91,11 @@ final class ModConfig {
             LayoutConfig.Parsed parsed = LayoutConfig.parse(text);
             config = parsed.config();
             problems = parsed.problems();
-            settings = config.toSettings(Stacks::tagsOf);
+            settings = config.toSettings(Stacks::tagsOf, pages);
         } catch (IOException e) {
             problems = List.of("could not read " + FILE_NAME + ": " + e.getMessage());
             config = LayoutConfig.defaults();
-            settings = config.toSettings(Stacks::tagsOf);
+            settings = config.toSettings(Stacks::tagsOf, pages);
         }
         return problems;
     }
@@ -86,7 +109,7 @@ final class ModConfig {
      */
     static void replace(LayoutConfig next) {
         config = next;
-        settings = next.toSettings(Stacks::tagsOf);
+        settings = next.toSettings(Stacks::tagsOf, pages);
         problems = List.of();
         write();
     }

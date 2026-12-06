@@ -12,6 +12,7 @@ import io.github.eykettle.bentosort.layout.ContainerShape;
 import io.github.eykettle.bentosort.plan.CompactMode;
 import io.github.eykettle.bentosort.plan.ContainerContents;
 import io.github.eykettle.bentosort.plan.FamilyOrder;
+import io.github.eykettle.bentosort.plan.ItemGroups;
 import io.github.eykettle.bentosort.plan.LayoutPlanner;
 import io.github.eykettle.bentosort.plan.LayoutSettings;
 import io.github.eykettle.bentosort.plan.SlotTarget;
@@ -22,6 +23,7 @@ import java.util.Set;
 import java.util.function.ToIntFunction;
 import org.junit.jupiter.api.Test;
 import io.github.eykettle.bentosort.layout.RegionWidthPolicy;
+import io.github.eykettle.bentosort.deposit.DepositMode;
 
 /**
  * Every chest worth sorting gets a plan, and every plan lands.
@@ -123,7 +125,7 @@ class EveryChestReachesItsLayoutTest {
         return new LayoutSettings(
                 FamilyResolverChain.defaultOrder(item -> Set.of(), List.of(), table),
                 FamilyOrder.empty(), item -> Set.of(), List.of(), RegionWidthPolicy.GREEDY,
-                CompactMode.AUTO, false, false);
+                CompactMode.AUTO, ItemGroups.NONE, false, DepositMode.OFF, true);
     }
 
     private static String describe(List<SlotTarget.SlotState> cells) {

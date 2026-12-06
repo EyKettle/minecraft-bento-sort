@@ -1,5 +1,6 @@
 package io.github.eykettle.bentosort.plan;
 
+import io.github.eykettle.bentosort.deposit.DepositMode;
 import io.github.eykettle.bentosort.family.FamilyResolverChain;
 import io.github.eykettle.bentosort.family.TagIndex;
 import io.github.eykettle.bentosort.layout.ContainerShape;
@@ -14,10 +15,12 @@ import java.util.Set;
  *
  * <p>Grouped into one value so a caller hands over one thing: which chain names a
  * family, which order families sit in, which tags are known, which tag prefixes
- * may form a group, how the container's width is cut, how tightly a container with room
- * to spare is packed, whether opening one sorts it, and whether a shift-click picks its
- * own destination. A container shape is not part of it, because the same settings lay
- * out a chest and a hopper the moment a shape arrives.
+ * may form a group, which of the game's category pages an item is on, how the
+ * container's width is cut, how tightly a container with room to spare is packed,
+ * whether opening one sorts it, what to do with a stack moved between containers, and
+ * whether a screen this mod does not know may be sorted. A container shape is not part
+ * of it, because the same settings lay out a chest and a hopper the moment a shape
+ * arrives.
  */
 public record LayoutSettings(
         FamilyResolverChain families,
@@ -26,12 +29,15 @@ public record LayoutSettings(
         List<String> groupTagPrefixes,
         RegionWidthPolicy widthPolicy,
         CompactMode compact,
+        ItemGroups itemGroups,
         boolean sortOnOpen,
-        boolean managedDeposit) {
+        DepositMode depositMode,
+        boolean sortUnknownMenus) {
 
     public LayoutSettings {
         if (families == null || order == null || tags == null || groupTagPrefixes == null
-                || widthPolicy == null || compact == null) {
+                || widthPolicy == null || compact == null || itemGroups == null
+                || depositMode == null) {
             throw new IllegalArgumentException("no part of the settings may be null");
         }
         groupTagPrefixes = List.copyOf(groupTagPrefixes);
@@ -46,14 +52,16 @@ public record LayoutSettings(
                 List.of(),
                 RegionWidthPolicy.GREEDY,
                 CompactMode.AUTO,
+                ItemGroups.NONE,
                 false,
-                false);
+                DepositMode.OFF,
+                true);
     }
 
     /** A planner for a container of this shape. */
     public LayoutPlanner plannerFor(ContainerShape shape) {
         return new LayoutPlanner(
-                shape, families, order, tags, groupTagPrefixes, widthPolicy, compact);
+                shape, families, order, tags, groupTagPrefixes, widthPolicy, compact, itemGroups);
     }
 
     /** The regions of a container of this shape, cut the way these settings cut them. */

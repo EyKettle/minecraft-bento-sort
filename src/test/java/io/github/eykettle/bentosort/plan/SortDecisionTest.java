@@ -18,6 +18,7 @@ import java.util.function.ToIntFunction;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import io.github.eykettle.bentosort.layout.RegionWidthPolicy;
+import io.github.eykettle.bentosort.deposit.DepositMode;
 
 /**
  * The decision a sort produces has to be read back by the caller as four
@@ -44,8 +45,10 @@ class SortDecisionTest {
                 List.of(),
                 RegionWidthPolicy.GREEDY,
                 CompactMode.AUTO,
+                ItemGroups.NONE,
                 false,
-                false);
+                DepositMode.OFF,
+                true);
     }
 
     private static List<SlotTarget.SlotState> emptyChest() {

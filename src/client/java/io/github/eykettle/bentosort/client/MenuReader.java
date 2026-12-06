@@ -1,6 +1,9 @@
 package io.github.eykettle.bentosort.client;
 
 import io.github.eykettle.bentosort.plan.SlotTarget;
+import io.github.eykettle.bentosort.slots.MenuKind;
+import io.github.eykettle.bentosort.slots.MenuTypes;
+import io.github.eykettle.bentosort.slots.OpenedMenu;
 import io.github.eykettle.bentosort.slots.OwnedSlot;
 import io.github.eykettle.bentosort.slots.SortableArea;
 import java.util.ArrayList;
@@ -8,6 +11,8 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -21,10 +26,37 @@ import net.minecraft.world.item.ItemStack;
  * which container, what each holds, how much of it fits in one cell. The core never
  * touches a {@code Slot} or an {@code ItemStack}, which is what lets it be tested
  * without a running game.
+ *
+ * <p>The menu's type is read through the same call that asks for it, so "this menu
+ * names no type" is one answer here rather than an exception a caller has to catch.
  */
 final class MenuReader {
 
     private MenuReader() {
+    }
+
+    /**
+     * What kind of screen this is.
+     *
+     * <p>A menu declares its type, and the type is a registry entry, so its name is
+     * data the game publishes. Two menus name no type at all — the player's inventory
+     * screen and the creative item picker — and asking either one throws, which is the
+     * answer rather than a failure: they are the player's own, and nothing else is.
+     */
+    private static MenuKind kindOf(AbstractContainerMenu menu) {
+        return MenuTypes.kindOf(pathOf(menu));
+    }
+
+    /**
+     * One read of the open menu: what kind of screen it is, and what its slots are.
+     *
+     * <p>The two answers come from one read because they are leaves of one question.
+     * A caller that asked for the kind here and the slots there would be reading the
+     * menu twice, and two reads of a menu the game is still filling are two menus.
+     */
+    static OpenedMenu read(AbstractContainerMenu menu, Player player) {
+        MenuView view = describe(menu, player);
+        return new OpenedMenu(kindOf(menu), view.slots(), view.playerContainer());
     }
 
     /**
@@ -35,7 +67,7 @@ final class MenuReader {
      * property of the container itself, so two distinct containers can never share
      * a number and the same container always gets the same one.
      */
-    static MenuView describe(AbstractContainerMenu menu, Player player) {
+    private static MenuView describe(AbstractContainerMenu menu, Player player) {
         Inventory inventory = player.getInventory();
         Map<Object, Integer> numbers = new IdentityHashMap<>();
         List<OwnedSlot> slots = new ArrayList<>(menu.slots.size());
@@ -54,8 +86,8 @@ final class MenuReader {
                     slot.x,
                     slot.y,
                     known,
-                    slot.mayPlace(ItemStack.EMPTY),
-                    isHotbar(slot, inventory)));
+                    slot.getContainerSlot(),
+                    slot.mayPlace(ItemStack.EMPTY)));
         }
         return new MenuView(slots, playerContainer);
     }
@@ -96,11 +128,18 @@ final class MenuReader {
         }
     }
 
-    private static boolean isHotbar(Slot slot, Inventory inventory) {
-        if (slot.container != inventory) {
-            return false;
+    /**
+     * The registry path of the menu's type, or an empty string when it names none.
+     *
+     * <p>An empty string is the answer for two menus rather than a failed lookup, so
+     * callers get it from here instead of each deciding what an exception means.
+     */
+    private static String pathOf(AbstractContainerMenu menu) {
+        try {
+            Identifier id = BuiltInRegistries.MENU.getKey(menu.getType());
+            return id == null ? "" : id.getPath();
+        } catch (UnsupportedOperationException namesNoType) {
+            return "";
         }
-        int index = slot.getContainerSlot();
-        return index >= 0 && index < Inventory.SELECTION_SIZE;
     }
 }

@@ -7,6 +7,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonSyntaxException;
 import io.github.eykettle.bentosort.click.ClickPace;
+import io.github.eykettle.bentosort.deposit.DepositMode;
 import io.github.eykettle.bentosort.family.FamilyId;
 import io.github.eykettle.bentosort.family.FamilyMembership;
 import io.github.eykettle.bentosort.family.FamilyResolver;
@@ -17,6 +18,7 @@ import io.github.eykettle.bentosort.family.TagIndex;
 import io.github.eykettle.bentosort.layout.RegionWidthPolicy;
 import io.github.eykettle.bentosort.plan.CompactMode;
 import io.github.eykettle.bentosort.plan.FamilyOrder;
+import io.github.eykettle.bentosort.plan.ItemGroups;
 import io.github.eykettle.bentosort.plan.LayoutSettings;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -46,7 +48,8 @@ public record LayoutConfig(
         ClickPace pace,
         CompactMode compact,
         boolean sortOnOpen,
-        boolean managedDeposit,
+        DepositMode depositMode,
+        boolean sortUnknownMenus,
         boolean resolveByTag,
         boolean resolveByTable,
         boolean resolveByName,
@@ -57,7 +60,8 @@ public record LayoutConfig(
     private static final String KEY_PACE = "pace";
     private static final String KEY_COMPACT = "compact";
     private static final String KEY_SORT_ON_OPEN = "sortOnOpen";
-    private static final String KEY_MANAGED_DEPOSIT = "managedDeposit";
+    private static final String KEY_DEPOSIT_MODE = "depositMode";
+    private static final String KEY_SORT_UNKNOWN = "sortUnknownMenus";
     private static final String KEY_RESOLVERS = "resolvers";
     private static final String KEY_TAG_PREFIXES = "tagPrefixes";
     private static final String KEY_FAMILIES = "families";
@@ -89,8 +93,8 @@ public record LayoutConfig(
     /** The configuration a fresh install reads: names by registry name, greedy width. */
     public static LayoutConfig defaults() {
         return new LayoutConfig(
-                RegionWidthPolicy.GREEDY, ClickPace.INSTANT, CompactMode.AUTO, false, false, false,
-                false, true, List.of(), List.of());
+                RegionWidthPolicy.GREEDY, ClickPace.INSTANT, CompactMode.AUTO, false,
+                DepositMode.OFF, true, false, false, true, List.of(), List.of());
     }
 
     /**
@@ -172,8 +176,9 @@ public record LayoutConfig(
         ClickPace pace = readPace(root, fallback.pace(), problems);
         CompactMode compact = readCompact(root, fallback.compact(), problems);
         boolean sortOnOpen = readBoolean(root, KEY_SORT_ON_OPEN, fallback.sortOnOpen(), problems);
-        boolean managedDeposit =
-                readBoolean(root, KEY_MANAGED_DEPOSIT, fallback.managedDeposit(), problems);
+        DepositMode depositMode = readDepositMode(root, fallback.depositMode(), problems);
+        boolean sortUnknownMenus =
+                readBoolean(root, KEY_SORT_UNKNOWN, fallback.sortUnknownMenus(), problems);
 
         boolean byTag = fallback.resolveByTag();
         boolean byTable = fallback.resolveByTable();
@@ -210,8 +215,8 @@ public record LayoutConfig(
                 : fallback.families();
 
         return new Parsed(
-                new LayoutConfig(widthPolicy, pace, compact, sortOnOpen, managedDeposit, byTag,
-                        byTable, byName, tagPrefixes, families),
+                new LayoutConfig(widthPolicy, pace, compact, sortOnOpen, depositMode,
+                        sortUnknownMenus, byTag, byTable, byName, tagPrefixes, families),
                 problems);
     }
 
@@ -251,6 +256,26 @@ public record LayoutConfig(
             }
         }
         problems.add("unknown pace \"" + value.getAsString() + "\", keeping " + fallback);
+        return fallback;
+    }
+
+    private static DepositMode readDepositMode(JsonObject root, DepositMode fallback,
+            List<String> problems) {
+        if (!root.has(KEY_DEPOSIT_MODE)) {
+            return fallback;
+        }
+        JsonElement value = root.get(KEY_DEPOSIT_MODE);
+        if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isString()) {
+            problems.add("\"" + KEY_DEPOSIT_MODE + "\" must be a name, keeping " + fallback);
+            return fallback;
+        }
+        String name = value.getAsString().toUpperCase(Locale.ROOT);
+        for (DepositMode mode : DepositMode.values()) {
+            if (mode.name().equals(name)) {
+                return mode;
+            }
+        }
+        problems.add("unknown deposit mode \"" + value.getAsString() + "\", keeping " + fallback);
         return fallback;
     }
 
@@ -410,9 +435,10 @@ public record LayoutConfig(
     /**
      * The layout settings this configuration describes.
      *
-     * @param tags what tags each item carries, which only the game can answer
+     * @param tags   what tags each item carries, which only the game can answer
+     * @param groups which of the game's category pages each item is on, likewise
      */
-    public LayoutSettings toSettings(TagIndex tags) {
+    public LayoutSettings toSettings(TagIndex tags, ItemGroups groups) {
         List<FamilyResolver> chain = new ArrayList<>(3);
         if (resolveByTag) {
             chain.add(new TagFamilyResolver(tags, tagPrefixes));
@@ -433,8 +459,10 @@ public record LayoutConfig(
                 compressedTagPrefixes(),
                 widthPolicy,
                 compact,
+                groups,
                 sortOnOpen,
-                managedDeposit);
+                depositMode,
+                sortUnknownMenus);
     }
 
     private List<FamilyMembership> memberships() {
@@ -479,7 +507,8 @@ public record LayoutConfig(
         root.addProperty(KEY_PACE, pace.name());
         root.addProperty(KEY_COMPACT, compact.name());
         root.addProperty(KEY_SORT_ON_OPEN, sortOnOpen);
-        root.addProperty(KEY_MANAGED_DEPOSIT, managedDeposit);
+        root.addProperty(KEY_DEPOSIT_MODE, depositMode.name());
+        root.addProperty(KEY_SORT_UNKNOWN, sortUnknownMenus);
         JsonArray resolvers = new JsonArray();
         if (resolveByTag) {
             resolvers.add(TAG);
@@ -525,33 +554,46 @@ public record LayoutConfig(
      * them at every call site is how a command that forgets to carry one setting
      * silently resets it, so each change goes through one place that carries them all.
      */
+    /** This configuration with the width policy replaced, every other answer kept. */
     public LayoutConfig withWidthPolicy(RegionWidthPolicy policy) {
-        return new LayoutConfig(policy, pace, compact, sortOnOpen, managedDeposit, resolveByTag,
-                resolveByTable, resolveByName, tagPrefixes, families);
+        return new LayoutConfig(policy, pace, compact, sortOnOpen, depositMode, sortUnknownMenus,
+                resolveByTag, resolveByTable, resolveByName, tagPrefixes, families);
     }
 
+    /** This configuration with the click pace replaced, every other answer kept. */
     public LayoutConfig withPace(ClickPace next) {
-        return new LayoutConfig(widthPolicy, next, compact, sortOnOpen, managedDeposit, resolveByTag,
-                resolveByTable, resolveByName, tagPrefixes, families);
+        return new LayoutConfig(widthPolicy, next, compact, sortOnOpen, depositMode,
+                sortUnknownMenus, resolveByTag, resolveByTable, resolveByName, tagPrefixes,
+                families);
     }
 
+    /** This configuration with the compactness replaced, every other answer kept. */
     public LayoutConfig withCompact(CompactMode next) {
-        return new LayoutConfig(widthPolicy, pace, next, sortOnOpen, managedDeposit, resolveByTag,
-                resolveByTable, resolveByName, tagPrefixes, families);
+        return new LayoutConfig(widthPolicy, pace, next, sortOnOpen, depositMode, sortUnknownMenus,
+                resolveByTag, resolveByTable, resolveByName, tagPrefixes, families);
     }
 
+    /** This configuration with sort-on-open replaced, every other answer kept. */
     public LayoutConfig withSortOnOpen(boolean on) {
-        return new LayoutConfig(widthPolicy, pace, compact, on, managedDeposit, resolveByTag,
-                resolveByTable, resolveByName, tagPrefixes, families);
+        return new LayoutConfig(widthPolicy, pace, compact, on, depositMode, sortUnknownMenus,
+                resolveByTag, resolveByTable, resolveByName, tagPrefixes, families);
     }
 
-    public LayoutConfig withManagedDeposit(boolean on) {
-        return new LayoutConfig(widthPolicy, pace, compact, sortOnOpen, on, resolveByTag,
-                resolveByTable, resolveByName, tagPrefixes, families);
+    /** This configuration with the deposit mode replaced, every other answer kept. */
+    public LayoutConfig withDepositMode(DepositMode mode) {
+        return new LayoutConfig(widthPolicy, pace, compact, sortOnOpen, mode, sortUnknownMenus,
+                resolveByTag, resolveByTable, resolveByName, tagPrefixes, families);
     }
 
+    /** This configuration with the unknown-menu switch replaced, every other answer kept. */
+    public LayoutConfig withSortUnknownMenus(boolean on) {
+        return new LayoutConfig(widthPolicy, pace, compact, sortOnOpen, depositMode, on,
+                resolveByTag, resolveByTable, resolveByName, tagPrefixes, families);
+    }
+
+    /** This configuration with the family list replaced, every other answer kept. */
     public LayoutConfig withFamilies(List<FamilyEntry> next) {
-        return new LayoutConfig(widthPolicy, pace, compact, sortOnOpen, managedDeposit, resolveByTag,
-                resolveByTable, resolveByName, tagPrefixes, next);
+        return new LayoutConfig(widthPolicy, pace, compact, sortOnOpen, depositMode,
+                sortUnknownMenus, resolveByTag, resolveByTable, resolveByName, tagPrefixes, next);
     }
 }

@@ -13,6 +13,7 @@ import io.github.eykettle.bentosort.family.StackKey;
 import io.github.eykettle.bentosort.layout.ContainerShape;
 import io.github.eykettle.bentosort.layout.RegionLayout;
 import io.github.eykettle.bentosort.layout.RegionWidthPolicy;
+import io.github.eykettle.bentosort.deposit.DepositMode;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -41,8 +42,10 @@ class WidthPolicyReachTest {
                 List.of(),
                 policy,
                 CompactMode.AUTO,
+                ItemGroups.NONE,
                 false,
-                false);
+                DepositMode.OFF,
+                true);
     }
 
     private static SlotTarget.SlotState stack(String item, int count) {

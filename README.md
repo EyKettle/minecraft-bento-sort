@@ -11,10 +11,19 @@ shift-click land in the right region instead of the first free cell.
 
 A container is cut into three-cell regions, filled column by column, so items
 of one family land on a square. With managed deposit on, a shift-clicked stack
-goes straight to the region its item belongs to. When a container cannot hold every item type at
-one region each, the whole container steps down one level at a time: items of
-one family share a region, then groups of a tag share one. Order is never
-shuffled to make room.
+goes straight to the region its item belongs to. When a container cannot hold
+every item type at one region each, the whole container steps down one level at
+a time: items of one family share a region, then items on one of the game's
+category pages share one. Order is never shuffled to make room.
+
+A family is named by a tag, by a hand-written table, or by the item's own name,
+in that order; which of the three answers first is yours to set. A category page
+is whatever page of the creative inventory the game puts the item on, so grass
+blocks and dirt fold together without anyone writing it down.
+
+Screens this mod does not recognise are sorted too, since a mod's machine is
+usually a container. A crafting table, a furnace, an anvil and the rest of the
+screens whose slot order carries a recipe are left alone.
 
 ## Dependencies
 

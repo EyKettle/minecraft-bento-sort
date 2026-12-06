@@ -12,27 +12,33 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Which cells of a container hold something that eats what is put into it.
+ * Which cells of a container hold something the game may let take a click over.
  *
- * <p>The game asks the item in a cell whether it wants to take a click over before it
- * performs a swap, and an item that says yes swallows the other stack instead of
- * exchanging with it. Sorting such a container by clicks therefore would not move the
- * item — it would delete whatever was carried into it. Those cells are frozen: the
- * layout is cut around them and no plan may click them.
+ * <p>Before a swap the game asks the item in the cell whether it wants to handle the
+ * click itself, and an item that says yes puts the other stack inside itself instead
+ * of exchanging with it. A sort that clicked such a cell would not move the item; it
+ * would empty whatever was carried into it. Those cells are frozen: the layout is cut
+ * around them and no plan may click them.
  *
- * <p>Two component types answer yes: a bundle, and anything holding an item container
- * such as a shulker box. The test reads the component <em>table</em> rather than the
- * patch, because an empty bundle keeps its contents component at the item's default
- * value — asking for a non-default component would call an empty bundle an ordinary
- * item and let it eat the first stack that lands on it.
+ * <p>The test is whether the item holds contents, not whether it is a bundle. In the
+ * game as shipped only a bundle takes a click over — a shulker box behaves like any
+ * other unstackable item — so covering bundles alone would be enough today. It is not
+ * enough as a rule, because taking a click over is what a mod can add to any item that
+ * already holds contents, and the shulker box is the obvious target for that. Reading
+ * the component the item declares keeps the guard true for those mods without naming
+ * either of them.
+ *
+ * <p>The test reads the component <em>table</em> rather than the patch, because an item
+ * that declares contents keeps them at its default value, and asking for a non-default
+ * component would call an empty bundle an ordinary item.
  *
  * <p>The charged-projectiles component is deliberately not counted. A loaded crossbow
- * carries it and no crossbow takes a click over, so counting it would freeze cells for
- * an item that cannot swallow anything.
+ * carries it and a crossbow cannot hold arbitrary stacks, so freezing such a cell would
+ * cost a player a cell without protecting anything.
  */
 final class Bundles {
 
-    /** The components whose presence means the item puts what it is given inside itself. */
+    /** The components that mean an item holds contents, and can be given a click to take. */
     private static final List<DataComponentType<?>> HOLDS_CONTENTS = List.of(
             DataComponents.BUNDLE_CONTENTS,
             DataComponents.CONTAINER);
@@ -40,7 +46,7 @@ final class Bundles {
     private Bundles() {
     }
 
-    /** Whether this stack puts what it is given inside itself instead of swapping. */
+    /** Whether this stack holds contents, and so may be given a click to take over. */
     static boolean holdsContents(ItemStack stack) {
         if (stack.isEmpty()) {
             return false;

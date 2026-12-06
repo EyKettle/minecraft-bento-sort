@@ -78,7 +78,7 @@ public sealed interface SortDecision {
             // The guard takes a cell and the stack inside it out of the layout together,
             // so it never leaves a stack behind that has nowhere to go: an overflow here
             // means the contents the sort may move do not fit, whatever else is in the
-            // box. Blaming the bags would name a remedy that does not exist.
+            // box. Blaming the frozen cells would name a remedy that does not exist.
             return new DoesNotFit(result.placement().regionsNeeded(), available);
         }
         SlotTarget target = SlotTarget.from(result.placement(), cells, frozen);

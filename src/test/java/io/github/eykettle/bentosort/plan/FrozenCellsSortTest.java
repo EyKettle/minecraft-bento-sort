@@ -21,14 +21,15 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * A sort leaves the cells holding a bundle or a box exactly as it found them.
+ * A sort leaves the cells holding a bundle or a shulker box exactly as it found them.
  *
- * <p>The game asks an item before it performs a swap, and a bundle answers by
- * putting the carried stack inside itself. A sort that clicked such a cell would
- * not move the bundle, it would delete whatever was carried into it. What these
- * tests pin down is that the cells stay out of the layout, out of the reading, and
- * out of the clicks, and that the player is told when they are in the way rather
- * than being shown a sorted container that silently lost something.
+ * <p>Before a swap the game asks the item in a cell whether it takes the click over,
+ * and an item that does keeps the carried stack instead of exchanging with it. A
+ * sort that clicked such a cell would not move the item, it would empty what was
+ * carried into it. What these tests pin down is that the cells stay out of the
+ * layout, out of the reading, and out of the clicks, and that the player is told
+ * when they are in the way rather than being shown a sorted container that silently
+ * lost something.
  */
 class FrozenCellsSortTest {
 

@@ -59,9 +59,9 @@
   "bento-sort.command.sort-unknown-off": "现在不整理未知界面",
   "bento-sort.config.sort-unknown": "整理未知界面",
   "bento-sort.config.sort-unknown.tooltip": "把这个模组不认识的界面当作容器来整理。关掉则一律不动。",
-  "bento-sort.notice.blocked-by-container": "无法整理：有 %s 个格子装着收纳袋或盒子，它们不会移动",
-  "bento-sort.command.guard-bundles-on": "收纳袋和盒子不再被整理移动",
-  "bento-sort.command.guard-bundles-off": "收纳袋和盒子已改为和普通物品一样整理",
-  "bento-sort.config.guard-bundles": "收纳袋和盒子不参与整理",
-  "bento-sort.config.guard-bundles.tooltip": "开启时，装着收纳袋或盒子的格子不参与整理；关闭时与其他格子一样整理。"
+  "bento-sort.notice.blocked-by-container": "无法整理：有 %s 个格子装着收纳袋或潜影盒，它们不会移动",
+  "bento-sort.command.guard-bundles-on": "收纳袋和潜影盒不再被整理移动",
+  "bento-sort.command.guard-bundles-off": "收纳袋和潜影盒已改为和普通物品一样整理",
+  "bento-sort.config.guard-bundles": "收纳袋和潜影盒不参与整理",
+  "bento-sort.config.guard-bundles.tooltip": "开启时，装着收纳袋或潜影盒的格子不参与整理；关闭时与其他格子一样整理。"
 }

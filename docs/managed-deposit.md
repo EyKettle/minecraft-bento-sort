@@ -4,9 +4,13 @@ Where a shift-click puts a stack, and the two paths that decide it.
 
 ## What the player gets
 
-With managed deposit on, shift-clicking a stack into a container puts it in the
-region its item belongs to instead of the first free cell. A deposit then needs
-no sort afterwards.
+With managed deposit on, shift-clicking a stack from the player's inventory
+into a container puts it in the region its item belongs to instead of the first
+free cell. A deposit then needs no sort afterwards.
+
+The other direction is left to the game. A shift-click on a container slot moves
+a stack towards the player, where vanilla fills the hotbar before the main
+grid; taking that over would change which cells a player has learned to expect.
 
 ## Why the destination is not the client's to choose
 
@@ -16,6 +20,8 @@ destination. So a plain client cannot choose where a shift-click lands.
 
 It can choose in two other ways: send a different message that the server acts
 on, or move the stack again once it has landed.
+
+Only deposits are redirected. A withdrawal is still placed by vanilla.
 
 ## The decision
 
@@ -55,5 +61,7 @@ player did not put there.
 
 - Vanilla shift-click behaviour on the `VANILLA` route.
 - The R and Ctrl+R paths, which do not depend on how a shift-click lands.
-- A shift-click on a player-inventory slot, which moves a stack *out* of the
-  container. That is a withdrawal, not a deposit, and is never managed.
+- The direction a managed shift-click works in. Only a stack leaving the
+  player's own inventory is managed. A shift-click on a container slot moves a
+  stack *towards* the player, and vanilla fills the hotbar first; arranging the
+  player's inventory would break that habit, so that direction stays vanilla.

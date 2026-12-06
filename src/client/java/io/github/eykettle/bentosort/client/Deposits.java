@@ -24,8 +24,12 @@ import net.minecraft.world.item.ItemStack;
  * container. The click whose source is the player's half of the menu is the one that does
  * that: the game pushes a container slot toward the player and a player slot toward the
  * container, so the direction is read off which half the pointer is in rather than
- * assumed. A click that moves a stack *out* of the container is a withdrawal, and the
- * player's inventory is theirs to arrange.
+ * assumed.
+ *
+ * <p>The other direction is left to the game. A shift-click on a container slot moves a
+ * stack towards the player, and vanilla fills the hotbar before the main grid; a mod that
+ * placed it elsewhere would move stacks out of cells players have learned to expect them
+ * in. Where the mod cannot improve on a habit, it keeps the habit.
  *
  * <p>Which route the click takes is {@link DepositRoute}'s answer, and the fact it needs
  * — whether the other side has this mod — comes from the connection. That is why the

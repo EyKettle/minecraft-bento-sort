@@ -5,6 +5,42 @@ that does not have one. The section under a heading is what the GitHub Release
 shows, so it is written for a player deciding whether to update rather than as a
 list of commits.
 
+## [0.2.1] — 2026-12-06
+
+### Fixed
+
+- The player's own inventory screen could not be sorted. A screen's kind is now
+  read from the menu it declares rather than from a list of names that treated
+  every unrecognised screen as off limits; the inventory screen declares no type
+  at all, which read as "not storage" and locked the player's own grid.
+- Opening a chest and then working in the player's own inventory rearranged that
+  chest once per click. The gate that decides when an opened container has settled
+  belonged to the client rather than to the screen, so picking a stack up and
+  putting it back re-armed it.
+- The tightest compressing level did nothing on a fresh install. It read the same
+  tag-prefix list the family resolver does, which is empty until a player writes
+  one; it now falls back to the game's own category pages.
+- A sort that starts by opening a container no longer says "already arranged"
+  every time. Only a failed sort the player asked for reports anything.
+
+### Added
+
+- Sort-on-open, managed deposit and the tightest compressing level can be switched
+  off or changed in the settings screen, with `/bentosort`, or in
+  `config/bento-sort.json`.
+- A setting for screens this mod does not recognise. On by default, so another
+  mod's container works without configuration.
+
+### Changed
+
+- Managed deposit answers one of three modes instead of on and off: `always`
+  places a stack where it belongs or sorts after the game placed it,
+  `performance` only places it directly and never leaves an intermediate
+  position, `off` never touches a transfer. The default is `off`.
+- Managed deposit works in one direction only: from the player's inventory into a
+  container. The reverse is left to the game, which fills the hotbar before the
+  main grid.
+
 ## [0.2.0] — 2026-12-06
 
 ### Added

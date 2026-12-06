@@ -39,7 +39,20 @@ final class Deposits {
      * carries the whole intention. Returning false lets the game handle it as it always
      * has.
      */
-    static boolean intercept(AbstractContainerScreen<?> screen, int button, boolean shiftDown) {
+    /**
+     * How many client ticks to let pass before sorting what a vanilla shift-click did.
+     *
+     * <p>One. The game predicts the click locally before it returns from the mouse event,
+     * so the menu already shows the deposit by the next tick; waiting longer only makes
+     * the stack sit in the wrong cell where the player can see it.
+     */
+    private static final int TICKS_BEFORE_SORT = 1;
+
+    /** Ticks left before the sort that follows a vanilla shift-click, or zero for none. */
+    private static int sortInTicks;
+
+    static boolean intercept(AbstractContainerScreen<?> screen, int button,
+            boolean shiftDown) {
         if (button != 0 || !shiftDown) {
             return false;
         }
@@ -54,13 +67,31 @@ final class Deposits {
         }
         DepositRoute route = DepositRoute.choose(true,
                 ClientPlayNetworking.canSend(DepositPayload.TYPE));
+        if (route == DepositRoute.CLIENT) {
+            // The click goes through as vanilla, and the sort that follows puts the stack
+            // where it belongs. A moment of wrong position is the price of working on a
+            // server that cannot place it directly.
+            sortInTicks = TICKS_BEFORE_SORT;
+            return false;
+        }
         if (route == DepositRoute.VANILLA) {
             return false;
         }
-        if (route == DepositRoute.CLIENT) {
+        return send(menu, hovered);
+    }
+
+    /**
+     * Whether a sort is due for what a vanilla shift-click just did.
+     *
+     * <p>Asked once per client tick. Answering true clears the count, so a sort armed by
+     * one click cannot fire twice.
+     */
+    static boolean sortDue() {
+        if (sortInTicks == 0) {
             return false;
         }
-        return send(menu, hovered);
+        sortInTicks--;
+        return sortInTicks == 0;
     }
 
     /**

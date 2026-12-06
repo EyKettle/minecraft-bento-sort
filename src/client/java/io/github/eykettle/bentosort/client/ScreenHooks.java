@@ -158,20 +158,35 @@ final class ScreenHooks {
 
     /** Decides what the press asks for and either shows a notice or starts a run. */
     private static void start(Minecraft client, AbstractContainerScreen<?> screen, boolean strip) {
+        start(client, screen, strip, true);
+    }
+
+    /**
+     * Decides what the press asks for, and starts a run.
+     *
+     * @param announce whether words are owed when nothing can be done. A key press is a
+     *                 request and deserves an answer; a sort that follows a deposit is a
+     *                 consequence of one, and the player did not ask for it separately.
+     */
+    private static void start(Minecraft client, AbstractContainerScreen<?> screen, boolean strip,
+            boolean announce) {
         if (notice == null) {
             return;
         }
         AbstractContainerMenu menu = screen.getMenu();
         if (!MenuKinds.sortable(menu)) {
-            notice.show(new SortMessages.Message("bento-sort.notice.not-storage"));
+            if (announce) {
+                notice.show(new SortMessages.Message("bento-sort.notice.not-storage"));
+            }
             return;
         }
         MenuReader.MenuView view = MenuReader.describe(menu, client.player);
         Optional<SortableArea> chosen = SortableArea.of(
                 view.slots(), hoveredIndex(screen), view.playerContainer());
         if (chosen.isEmpty()) {
-            notice.show(new SortMessages.Message(
-                    "bento-sort.notice.no-grid"));
+            if (announce) {
+                notice.show(new SortMessages.Message("bento-sort.notice.no-grid"));
+            }
             return;
         }
         area = chosen.get();
@@ -185,7 +200,9 @@ final class ScreenHooks {
                 stack -> maxStackSizeOf(stack, menu, area), containerId, cursorBusy,
                 ModConfig.pace());
         if (start instanceof SortRun.Start.Stopped stopped) {
-            notice.show(stopped.message());
+            if (announce) {
+                notice.show(stopped.message());
+            }
             area = null;
             containerId = -1;
             return;
@@ -281,6 +298,7 @@ final class ScreenHooks {
      */
     private static void tick(Minecraft client) {
         OptionalScreens.openPending();
+        sortAfterDeposit(client);
         sortOnOpen(client);
         if (run == null || settle == null) {
             return;
@@ -295,6 +313,26 @@ final class ScreenHooks {
         }
         settle.tick();
         drain(client, screen);
+    }
+
+    /**
+     * Sorts the container a vanilla shift-click just put a stack into.
+     *
+     * <p>This is the route a server without the mod gets. The click goes through as the
+     * game would have it, and the sort that follows gathers the stack into its region, so
+     * the player sees the deposit arrive in the wrong cell for a tick and then move. It is
+     * not silent when it cannot act: the sort itself reports what it found, because a
+     * player who turned managed deposit on expects a deposit, not a diagnosis of why one
+     * did not happen.
+     */
+    private static void sortAfterDeposit(Minecraft client) {
+        if (!Deposits.sortDue()) {
+            return;
+        }
+        if (!(client.gui.screen() instanceof AbstractContainerScreen<?> screen)) {
+            return;
+        }
+        start(client, screen, false, false);
     }
 
     /**

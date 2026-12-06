@@ -2,6 +2,7 @@ package io.github.eykettle.bentosort.deposit;
 
 import io.github.eykettle.bentosort.family.StackKey;
 import io.github.eykettle.bentosort.plan.ContainerContents;
+import io.github.eykettle.bentosort.plan.FrozenCells;
 import io.github.eykettle.bentosort.plan.ItemStackSpec;
 import io.github.eykettle.bentosort.plan.LayoutPlanner;
 import io.github.eykettle.bentosort.plan.LayoutSettings;
@@ -41,24 +42,25 @@ public final class DepositPlanner {
      * @param stack   the stack being deposited
      * @param count   how many of it there are
      * @param maxStackSizeOf how many of a stack fit in one cell
+     * @param frozen  the cells the deposit may not touch
      */
     public static Optional<List<Integer>> cellsFor(List<SlotTarget.SlotState> cells,
             ContainerShape shape, LayoutSettings settings, StackKey stack, int count,
-            ToIntFunction<StackKey> maxStackSizeOf) {
+            ToIntFunction<StackKey> maxStackSizeOf, FrozenCells frozen) {
         if (count < 1) {
             return Optional.empty();
         }
         List<ItemStackSpec> withTheStack = new ArrayList<>(
-                ContainerContents.of(cells, maxStackSizeOf));
+                ContainerContents.of(cells, frozen, maxStackSizeOf));
         withTheStack.add(new ItemStackSpec(stack, count, maxStackSizeOf.applyAsInt(stack)));
 
-        LayoutPlanner planner = settings.plannerFor(shape);
+        LayoutPlanner planner = settings.plannerFor(shape).withFrozen(frozen);
         LayoutPlanner.Result planned = planner.arrange(withTheStack);
         if (!planned.placement().fits()) {
             return Optional.empty();
         }
-        List<Integer> room = roomFor(SlotTarget.from(planned.placement()), cells, stack,
-                maxStackSizeOf);
+        List<Integer> room = roomFor(SlotTarget.from(planned.placement(), cells, frozen), cells,
+                stack, maxStackSizeOf, frozen);
         return room.isEmpty() ? Optional.empty() : Optional.of(List.copyOf(room));
     }
 
@@ -68,12 +70,20 @@ public final class DepositPlanner {
      * <p>An empty cell can take a whole stack. A cell already holding this stack can
      * take the difference between what is there and what fits. Anything else is not
      * this stack's to fill.
+     *
+     * <p>A frozen cell is skipped before any of that is asked. Its target reads back
+     * as what it holds now, so a frozen cell holding the same item as the deposit
+     * would otherwise look like a cell the layout gave this stack — and a deposit
+     * that filled it would be the move the guard exists to prevent.
      */
     private static List<Integer> roomFor(SlotTarget target, List<SlotTarget.SlotState> cells,
-            StackKey stack, ToIntFunction<StackKey> maxStackSizeOf) {
+            StackKey stack, ToIntFunction<StackKey> maxStackSizeOf, FrozenCells frozen) {
         List<Integer> room = new ArrayList<>();
         int capacity = maxStackSizeOf.applyAsInt(stack);
         for (int cell = 0; cell < cells.size(); cell++) {
+            if (frozen.contains(cell)) {
+                continue;
+            }
             SlotTarget.SlotState wanted = target.at(cell);
             if (!wanted.isOccupied() || !wanted.item().equals(stack)) {
                 continue;

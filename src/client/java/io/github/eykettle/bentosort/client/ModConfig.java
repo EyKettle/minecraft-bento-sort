@@ -67,6 +67,11 @@ final class ModConfig {
         return config.pace();
     }
 
+    /** Whether a sort keeps container items where they are instead of clicking them. */
+    static boolean guardBundles() {
+        return config.guardBundles();
+    }
+
     /** What could not be read the last time the file was read. */
     static List<String> problems() {
         return problems;

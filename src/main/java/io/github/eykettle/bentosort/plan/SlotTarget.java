@@ -50,6 +50,30 @@ public final class SlotTarget {
     }
 
     /**
+     * Reads a placement into per-cell contents, keeping the cells a sort may not touch.
+     *
+     * <p>A frozen cell is in no region, so the layout says nothing about it. It is
+     * read back as what it holds now, because that is what it must still hold when
+     * the sort is done: a target that left one empty would ask the clicks to empty a
+     * cell the guard exists to protect.
+     *
+     * @param placement what the layout wants
+     * @param now       the container as it is, one entry per cell
+     * @param frozen    the cells the sort may not touch
+     */
+    public static SlotTarget from(Placement placement, List<SlotState> now, FrozenCells frozen) {
+        SlotTarget target = from(placement);
+        if (frozen.isEmpty()) {
+            return target;
+        }
+        List<SlotState> cells = new ArrayList<>(target.cells);
+        for (int cell : frozen.indices()) {
+            cells.set(cell, now.get(cell));
+        }
+        return new SlotTarget(target.width, target.height, cells);
+    }
+
+    /**
      * A target stated cell by cell, for callers that already know the contents
      * they want and need no layout to derive them.
      *

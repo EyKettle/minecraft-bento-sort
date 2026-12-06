@@ -262,6 +262,7 @@ class LayoutConfigTest {
                 true,
                 true,
                 true,
+                true,
                 List.of("c:", "forge:"),
                 List.of(LayoutConfig.FamilyEntry.of(
                         io.github.eykettle.bentosort.family.FamilyId.of("metal"),
@@ -397,7 +398,7 @@ class LayoutConfigTest {
     void aTagMemberIsRememberedAsATag() {
         LayoutConfig config = new LayoutConfig(
                 RegionWidthPolicy.GREEDY, ClickPace.INSTANT, CompactMode.AUTO, false,
-                DepositMode.OFF, true, false, false, true,
+                DepositMode.OFF, true, true, false, false, true,
                 List.of("c:"),
                 List.of(LayoutConfig.FamilyEntry.of(
                         io.github.eykettle.bentosort.family.FamilyId.of("metals"),

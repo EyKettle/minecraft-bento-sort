@@ -58,5 +58,10 @@
   "bento-sort.command.sort-unknown-on": "Unknown screens are now sorted",
   "bento-sort.command.sort-unknown-off": "Unknown screens are left alone",
   "bento-sort.config.sort-unknown": "Sort unknown screens",
-  "bento-sort.config.sort-unknown.tooltip": "Sort a screen this mod has no answer for, as if it were a container. Turn it off to leave every unknown screen alone."
+  "bento-sort.config.sort-unknown.tooltip": "Sort a screen this mod has no answer for, as if it were a container. Turn it off to leave every unknown screen alone.",
+  "bento-sort.notice.blocked-by-container": "Cannot sort: %s slots hold bags or boxes, which stay where they are",
+  "bento-sort.command.guard-bundles-on": "Bags and boxes now stay where they are",
+  "bento-sort.command.guard-bundles-off": "Bags and boxes are now sorted like any other item",
+  "bento-sort.config.guard-bundles": "Bags and boxes stay where they are",
+  "bento-sort.config.guard-bundles.tooltip": "On, a slot holding a bag or box keeps it through a sort. Off, that slot is sorted like any other."
 }

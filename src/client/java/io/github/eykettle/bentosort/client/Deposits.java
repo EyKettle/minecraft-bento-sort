@@ -142,7 +142,8 @@ final class Deposits {
         ItemStack stack = source.getItem();
         Optional<List<Integer>> cellsWanted = DepositPlanner.cellsFor(
                 cells, area.grid().shape(), ModConfig.settings(), Stacks.keyOf(stack),
-                stack.getCount(), key -> stack.getMaxStackSize());
+                stack.getCount(), key -> stack.getMaxStackSize(),
+                Bundles.cellsOf(area, menu, ModConfig.guardBundles()));
         if (cellsWanted.isEmpty()) {
             return false;
         }

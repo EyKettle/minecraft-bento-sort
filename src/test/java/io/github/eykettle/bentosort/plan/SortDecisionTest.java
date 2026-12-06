@@ -11,6 +11,7 @@ import io.github.eykettle.bentosort.family.ItemId;
 import io.github.eykettle.bentosort.family.StackKey;
 import io.github.eykettle.bentosort.layout.ContainerShape;
 import io.github.eykettle.bentosort.layout.RegionLayout;
+import io.github.eykettle.bentosort.plan.FrozenCells;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -71,7 +72,8 @@ class SortDecisionTest {
         cells.set(0, stack("minecraft:iron_ingot", 64));
         cells.set(1, stack("minecraft:iron_ingot", 32));
 
-        SortDecision decision = SortDecision.wholeContainer(cells, CHEST, settings(), SIXTY_FOUR);
+        SortDecision decision =
+                SortDecision.wholeContainer(cells, CHEST, settings(), SIXTY_FOUR, FrozenCells.none());
 
         assertInstanceOf(SortDecision.AlreadyArranged.class, decision);
     }
@@ -92,7 +94,8 @@ class SortDecisionTest {
             cells.set(i, stack(items.get(i), 64));
         }
 
-        SortDecision decision = SortDecision.wholeContainer(cells, CHEST, settings(), SIXTY_FOUR);
+        SortDecision decision =
+                SortDecision.wholeContainer(cells, CHEST, settings(), SIXTY_FOUR, FrozenCells.none());
 
         SortDecision.DoesNotFit doesNotFit =
                 assertInstanceOf(SortDecision.DoesNotFit.class, decision);
@@ -110,7 +113,8 @@ class SortDecisionTest {
         cells.set(0, stack("minecraft:iron_ingot", 64));
         cells.set(1, stack("minecraft:gold_ingot", 64));
 
-        SortDecision decision = SortDecision.wholeContainer(cells, CHEST, settings(), SIXTY_FOUR);
+        SortDecision decision =
+                SortDecision.wholeContainer(cells, CHEST, settings(), SIXTY_FOUR, FrozenCells.none());
 
         SortDecision.Clicks clicks = assertInstanceOf(SortDecision.Clicks.class, decision);
         assertTrue(clicks.clicks().size() >= 3, "a swap needs at least three clicks");
@@ -128,7 +132,7 @@ class SortDecisionTest {
         cells.set(firstRegion.cellIndices().get(2), stack("minecraft:iron_ingot", 20));
 
         SortDecision decision =
-                SortDecision.singleRegion(cells, firstRegion, settings(), SIXTY_FOUR);
+                SortDecision.singleRegion(cells, firstRegion.cellIndices(), settings(), SIXTY_FOUR);
 
         SortDecision.Clicks clicks = assertInstanceOf(SortDecision.Clicks.class, decision);
         for (var click : clicks.clicks()) {
@@ -151,7 +155,7 @@ class SortDecisionTest {
         cells.set(firstRegion.cellIndices().get(2), stack("minecraft:emerald", 64));
 
         SortDecision decision =
-                SortDecision.singleRegion(cells, firstRegion, settings(), SIXTY_FOUR);
+                SortDecision.singleRegion(cells, firstRegion.cellIndices(), settings(), SIXTY_FOUR);
 
         assertInstanceOf(SortDecision.AlreadyArranged.class, decision);
     }
@@ -177,7 +181,7 @@ class SortDecisionTest {
             }
 
             SortDecision decision =
-                    SortDecision.singleRegion(cells, only, settings(), SIXTY_FOUR);
+                    SortDecision.singleRegion(cells, only.cellIndices(), settings(), SIXTY_FOUR);
 
             assertInstanceOf(SortDecision.AlreadyArranged.class, decision,
                     cellCount + " full cells of one item are already arranged");
@@ -193,7 +197,7 @@ class SortDecisionTest {
         cells.set(firstRegion.cellIndices().get(0), stack("minecraft:coal", 64));
 
         SortDecision decision =
-                SortDecision.singleRegion(cells, firstRegion, settings(), SIXTY_FOUR);
+                SortDecision.singleRegion(cells, firstRegion.cellIndices(), settings(), SIXTY_FOUR);
 
         assertInstanceOf(SortDecision.AlreadyArranged.class, decision);
     }
@@ -202,7 +206,8 @@ class SortDecisionTest {
     @DisplayName("an empty container is already arranged")
     void anEmptyContainerIsArranged() {
         SortDecision decision =
-                SortDecision.wholeContainer(emptyChest(), CHEST, settings(), SIXTY_FOUR);
+                SortDecision.wholeContainer(emptyChest(), CHEST, settings(), SIXTY_FOUR,
+                        FrozenCells.none());
 
         assertInstanceOf(SortDecision.AlreadyArranged.class, decision);
     }
@@ -214,7 +219,8 @@ class SortDecisionTest {
         cells.set(0, stack("minecraft:iron_ingot", 32));
         cells.set(1, stack("minecraft:iron_ingot", 32));
 
-        SortDecision decision = SortDecision.wholeContainer(cells, CHEST, settings(), SIXTY_FOUR);
+        SortDecision decision =
+                SortDecision.wholeContainer(cells, CHEST, settings(), SIXTY_FOUR, FrozenCells.none());
 
         SortDecision.Clicks clicks = assertInstanceOf(SortDecision.Clicks.class, decision);
         // Pick one up, merge it into the other: two clicks.

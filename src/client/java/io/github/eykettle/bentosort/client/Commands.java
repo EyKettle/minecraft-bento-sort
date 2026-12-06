@@ -65,6 +65,10 @@ final class Commands {
                                 .then(ClientCommands.argument("on", BoolArgumentType.bool())
                                         .executes(ctx -> setSortUnknown(ctx.getSource(),
                                                 BoolArgumentType.getBool(ctx, "on")))))
+                        .then(ClientCommands.literal("guard-bundles")
+                                .then(ClientCommands.argument("on", BoolArgumentType.bool())
+                                        .executes(ctx -> setGuardBundles(ctx.getSource(),
+                                                BoolArgumentType.getBool(ctx, "on")))))
                         .then(ClientCommands.literal("family")
                                 .then(ClientCommands.literal("list")
                                         .executes(ctx -> listFamilies(ctx.getSource())))
@@ -149,6 +153,14 @@ final class Commands {
         source.sendFeedback(Component.translatable(
                 on ? "bento-sort.command.sort-unknown-on"
                         : "bento-sort.command.sort-unknown-off"));
+        return 1;
+    }
+
+    private static int setGuardBundles(FabricClientCommandSource source, boolean on) {
+        ModConfig.replace(ModConfig.current().withGuardBundles(on));
+        source.sendFeedback(Component.translatable(
+                on ? "bento-sort.command.guard-bundles-on"
+                        : "bento-sort.command.guard-bundles-off"));
         return 1;
     }
 

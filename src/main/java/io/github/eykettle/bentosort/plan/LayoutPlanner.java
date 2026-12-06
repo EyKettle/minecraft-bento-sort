@@ -42,6 +42,7 @@ public final class LayoutPlanner {
     private final RegionWidthPolicy widthPolicy;
     private final CompactMode compact;
     private final ItemGroups itemGroups;
+    private final FrozenCells frozen;
 
     /** A planner that folds only when the container has no room, and knows no categories. */
     public LayoutPlanner(ContainerShape shape, FamilyResolverChain families, FamilyOrder order,
@@ -61,6 +62,13 @@ public final class LayoutPlanner {
     public LayoutPlanner(ContainerShape shape, FamilyResolverChain families, FamilyOrder order,
             TagIndex tags, List<String> groupTagPrefixes, RegionWidthPolicy widthPolicy,
             CompactMode compact, ItemGroups groups) {
+        this(shape, families, order, tags, groupTagPrefixes, widthPolicy, compact, groups,
+                FrozenCells.none());
+    }
+
+    private LayoutPlanner(ContainerShape shape, FamilyResolverChain families, FamilyOrder order,
+            TagIndex tags, List<String> groupTagPrefixes, RegionWidthPolicy widthPolicy,
+            CompactMode compact, ItemGroups groups, FrozenCells frozen) {
         this.shape = shape;
         this.families = families;
         this.order = order;
@@ -69,6 +77,27 @@ public final class LayoutPlanner {
         this.widthPolicy = widthPolicy;
         this.compact = compact;
         this.itemGroups = groups;
+        this.frozen = frozen;
+    }
+
+    /**
+     * The same planner, laying out around cells that must keep what they hold.
+     *
+     * <p>A frozen cell is not a cell this planner may fill, and the layout it cuts
+     * leaves those cells out of every strip. The contents of a frozen cell are not
+     * part of what is laid out either, so nothing is redistributed out of one.
+     */
+    public LayoutPlanner withFrozen(FrozenCells cells) {
+        if (cells.equals(frozen)) {
+            return this;
+        }
+        return new LayoutPlanner(shape, families, order, tags, groupTagPrefixes, widthPolicy,
+                compact, itemGroups, cells);
+    }
+
+    /** The cells this planner lays out around. */
+    public FrozenCells frozen() {
+        return frozen;
     }
 
     /** The width cut this planner lays containers out with. */
@@ -100,7 +129,7 @@ public final class LayoutPlanner {
      * a level each time the previous one left groups without room.
      */
     public Result arrange(List<ItemStackSpec> contents) {
-        RegionLayout layout = RegionLayout.of(shape, widthPolicy);
+        RegionLayout layout = layout();
         CompressionLevel level = compact.startingLevel();
         while (true) {
             Placement attempt = Placement.place(layout, group(contents, level));
@@ -112,6 +141,11 @@ public final class LayoutPlanner {
             }
             level = level.next();
         }
+    }
+
+    /** The container's strips, with the frozen cells left out of every one of them. */
+    private RegionLayout layout() {
+        return RegionLayout.of(shape, widthPolicy, frozen.indices());
     }
 
     /** The laid-out container, or empty when no compression level made it fit. */

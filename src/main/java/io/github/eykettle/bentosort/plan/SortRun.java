@@ -95,53 +95,70 @@ public final class SortRun {
      * @param maxStackSizeOf how many of a stack kind fit in one cell
      * @param containerId    the menu the clicks belong to
      * @param cursorBusy     whether the player is already carrying a stack
+     * @param frozen         the cells the sort may not touch
      */
     public static Start press(SortRequest request, List<SlotTarget.SlotState> cells,
             LayoutSettings settings, ToIntFunction<StackKey> maxStackSizeOf, int containerId,
-            boolean cursorBusy, ClickPace pace) {
+            boolean cursorBusy, ClickPace pace, FrozenCells frozen) {
         if (cursorBusy) {
             return stopped("bento-sort.notice.cursor-busy");
         }
         SortableArea area = request.area();
         if (request.wholeContainer()) {
-            SortDecision decision =
-                    SortDecision.wholeContainer(cells, area.grid().shape(), settings, maxStackSizeOf);
-            return carryOut(decision, Optional.empty(), containerId, pace);
+            SortDecision decision = SortDecision.wholeContainer(cells, area.grid().shape(),
+                    settings, maxStackSizeOf, frozen);
+            return carryOut(decision, List.of(), containerId, pace);
         }
         Optional<Region> strip = stripAt(area, request.hoveredCell(), settings);
         if (strip.isEmpty()) {
             return stopped("bento-sort.notice.no-strip");
         }
-        SortDecision decision = SortDecision.singleRegion(cells, strip.get(), settings, maxStackSizeOf);
-        return carryOut(decision, strip, containerId, pace);
+        List<Integer> stripCells = freeCellsOf(strip.get(), frozen);
+        if (stripCells.isEmpty()) {
+            return stopped("bento-sort.notice.blocked-by-container", frozen.count());
+        }
+        SortDecision decision =
+                SortDecision.singleRegion(cells, stripCells, settings, maxStackSizeOf);
+        return carryOut(decision, stripCells, containerId, pace);
+    }
+
+    /** The cells of a strip a sort may touch, in the strip's own fill order. */
+    private static List<Integer> freeCellsOf(Region strip, FrozenCells frozen) {
+        List<Integer> cells = new ArrayList<>(strip.cellCount());
+        for (int cell : strip.cellIndices()) {
+            if (!frozen.contains(cell)) {
+                cells.add(cell);
+            }
+        }
+        return cells;
     }
 
     /**
      * Turns a decision into either a notice or a run.
      *
-     * @param strip the strip a strip press confined itself to, so its clicks can be
-     *              mapped back onto the area; empty for a whole-container press
+     * @param stripCells the cells a strip press confined itself to, in the order its
+     *                   clicks number them, so they can be mapped onto the area; empty
+     *                   or absent for a whole-container press
      */
-    private static Start carryOut(SortDecision decision, Optional<Region> strip, int containerId,
-            ClickPace pace) {
+    private static Start carryOut(SortDecision decision, List<Integer> stripCells,
+            int containerId, ClickPace pace) {
         Optional<SortMessages.Message> message = SortMessages.forDecision(decision);
         if (message.isPresent()) {
             return new Start.Stopped(message.get());
         }
-        List<Click> clicks = toAreaClicks(((SortDecision.Clicks) decision).clicks(), strip);
+        List<Click> clicks = toAreaClicks(((SortDecision.Clicks) decision).clicks(), stripCells);
         SortRun run = new SortRun(ClickSession.of(containerId, clicks), pace);
         return new Start.Started(run, run.step(containerId, true, true));
     }
 
     /** Rewrites clicks addressed at a strip's own cells as clicks at the area's cells. */
-    private static List<Click> toAreaClicks(List<Click> clicks, Optional<Region> strip) {
-        if (strip.isEmpty()) {
+    private static List<Click> toAreaClicks(List<Click> clicks, List<Integer> stripCells) {
+        if (stripCells.isEmpty()) {
             return clicks;
         }
-        List<Integer> cellIndices = strip.get().cellIndices();
         List<Click> mapped = new ArrayList<>(clicks.size());
         for (Click click : clicks) {
-            mapped.add(new Click(cellIndices.get(click.cell()), click.button()));
+            mapped.add(new Click(stripCells.get(click.cell()), click.button()));
         }
         return mapped;
     }
@@ -181,7 +198,7 @@ public final class SortRun {
         return settings.layoutOf(area.grid().shape()).regionContaining(cell);
     }
 
-    private static Start stopped(String key) {
-        return new Start.Stopped(new SortMessages.Message(key));
+    private static Start stopped(String key, Object... arguments) {
+        return new Start.Stopped(new SortMessages.Message(key, arguments));
     }
 }

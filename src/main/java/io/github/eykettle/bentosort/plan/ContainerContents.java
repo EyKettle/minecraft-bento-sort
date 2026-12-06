@@ -31,17 +31,33 @@ public final class ContainerContents {
      */
     public static List<ItemStackSpec> of(List<SlotTarget.SlotState> cells,
             ToIntFunction<StackKey> maxStackSizeOf) {
+        return of(cells, FrozenCells.none(), maxStackSizeOf);
+    }
+
+    /**
+     * Totals every stack kind the cells hold, leaving out cells a sort may not touch.
+     *
+     * <p>What a frozen cell holds is not part of what gets laid out: the layout may
+     * not move it, so counting it would ask the layout to place a stack it has no
+     * way to place.
+     */
+    public static List<ItemStackSpec> of(List<SlotTarget.SlotState> cells, FrozenCells frozen,
+            ToIntFunction<StackKey> maxStackSizeOf) {
         Map<StackKey, Integer> totals = new LinkedHashMap<>();
         List<StackKey> order = new ArrayList<>();
-        for (SlotTarget.SlotState cell : cells) {
-            if (!cell.isOccupied()) {
+        for (int cell = 0; cell < cells.size(); cell++) {
+            if (frozen.contains(cell)) {
                 continue;
             }
-            if (totals.containsKey(cell.item())) {
-                totals.merge(cell.item(), cell.count(), Integer::sum);
+            SlotTarget.SlotState state = cells.get(cell);
+            if (!state.isOccupied()) {
+                continue;
+            }
+            if (totals.containsKey(state.item())) {
+                totals.merge(state.item(), state.count(), Integer::sum);
             } else {
-                totals.put(cell.item(), cell.count());
-                order.add(cell.item());
+                totals.put(state.item(), state.count());
+                order.add(state.item());
             }
         }
         List<ItemStackSpec> specs = new ArrayList<>(order.size());
@@ -60,8 +76,22 @@ public final class ContainerContents {
      */
     public static List<ItemStackSpec> ofRange(List<SlotTarget.SlotState> cells, List<Integer> cellIndices,
             ToIntFunction<StackKey> maxStackSizeOf) {
+        return ofRange(cells, cellIndices, FrozenCells.none(), maxStackSizeOf);
+    }
+
+    /**
+     * The contents of one run of cells, as quantities, leaving out frozen cells.
+     *
+     * <p>A strip is a run of cells, so a frozen cell inside one is left out of the
+     * strip's own reading: the strip is then laid out over the cells it still has.
+     */
+    public static List<ItemStackSpec> ofRange(List<SlotTarget.SlotState> cells, List<Integer> cellIndices,
+            FrozenCells frozen, ToIntFunction<StackKey> maxStackSizeOf) {
         List<SlotTarget.SlotState> picked = new ArrayList<>(cellIndices.size());
         for (int index : cellIndices) {
+            if (frozen.contains(index)) {
+                continue;
+            }
             picked.add(cells.get(index));
         }
         return of(picked, maxStackSizeOf);

@@ -54,7 +54,8 @@ class SortRunTest {
     private static SortRun.Start press(List<SlotTarget.SlotState> cells, int hovered,
             boolean whole) {
         return SortRun.press(SortRequest.press(chest(), hovered, whole), cells,
-                LayoutSettings.defaults(), item -> SIXTY_FOUR, 1, false, ClickPace.INSTANT);
+                LayoutSettings.defaults(), item -> SIXTY_FOUR, 1, false, ClickPace.INSTANT,
+                FrozenCells.none());
     }
 
     private static SortMessages.Message messageOf(SortRun.Start start) {
@@ -102,8 +103,30 @@ class SortRunTest {
     @Test
     void aBusyCursorIsRefusedBeforeAnythingElse() {
         SortRun.Start start = SortRun.press(SortRequest.press(chest(), -1, true), cells(),
-                LayoutSettings.defaults(), item -> SIXTY_FOUR, 1, true, ClickPace.INSTANT);
+                LayoutSettings.defaults(), item -> SIXTY_FOUR, 1, true, ClickPace.INSTANT,
+                FrozenCells.none());
         assertEquals("bento-sort.notice.cursor-busy", messageOf(start).key());
+    }
+
+    @Test
+    void aStripPressWhoseCellsAreAllProtectedIsRefused() {
+        List<SlotTarget.SlotState> cells = new ArrayList<>();
+        for (int index = 0; index < 27; index++) {
+            cells.add(SlotTarget.SlotState.EMPTY);
+        }
+        cells.set(0, new SlotTarget.SlotState(stack("bundle"), 1));
+        cells.set(1, new SlotTarget.SlotState(stack("bundle"), 1));
+        cells.set(2, new SlotTarget.SlotState(stack("bundle"), 1));
+        Optional<Region> strip = SortRun.stripAt(chest(), 0, LayoutSettings.defaults());
+        assertTrue(strip.isPresent());
+        FrozenCells frozen = FrozenCells.at(strip.get().cellIndices());
+
+        SortRun.Start start = SortRun.press(SortRequest.press(chest(), 0, false), cells,
+                LayoutSettings.defaults(), item -> SIXTY_FOUR, 1, false, ClickPace.INSTANT,
+                frozen);
+
+        assertEquals("bento-sort.notice.blocked-by-container", messageOf(start).key());
+        assertEquals(3, messageOf(start).arguments()[0]);
     }
 
     @Test

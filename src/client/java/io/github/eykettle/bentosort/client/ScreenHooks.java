@@ -5,6 +5,7 @@ import io.github.eykettle.bentosort.click.ClickButton;
 import io.github.eykettle.bentosort.click.ClickPace;
 import io.github.eykettle.bentosort.click.SettleDetector;
 import io.github.eykettle.bentosort.family.StackKey;
+import io.github.eykettle.bentosort.plan.FrozenCells;
 import io.github.eykettle.bentosort.plan.OpenSortGate;
 import io.github.eykettle.bentosort.plan.OpenSortGates;
 import io.github.eykettle.bentosort.plan.SlotTarget;
@@ -225,7 +226,7 @@ final class ScreenHooks {
         SortRequest request = SortRequest.press(sortable, hoveredCell, !strip);
         SortRun.Start start = SortRun.press(request, cells, ModConfig.settings(),
                 stack -> maxStackSizeOf(stack, menu, sortable), menu.containerId, cursorBusy,
-                ModConfig.pace());
+                ModConfig.pace(), frozenCells(sortable, menu));
         if (start instanceof SortRun.Start.Stopped stopped) {
             if (request.announce()) {
                 notice.show(stopped.message());
@@ -258,7 +259,7 @@ final class ScreenHooks {
         List<SlotTarget.SlotState> cells = MenuReader.contents(sortable, menu);
         SortRun.Start start = SortRun.press(request, cells, ModConfig.settings(),
                 stack -> maxStackSizeOf(stack, menu, sortable), menu.containerId,
-                !menu.getCarried().isEmpty(), ModConfig.pace());
+                !menu.getCarried().isEmpty(), ModConfig.pace(), frozenCells(sortable, menu));
         if (start instanceof SortRun.Start.Stopped stopped) {
             if (request.announce()) {
                 notice.show(stopped.message());
@@ -291,6 +292,11 @@ final class ScreenHooks {
             }
             dispatch(client, screen, outcome);
         }
+    }
+
+    /** The cells of this area a sort may not touch, with the player's guard in force. */
+    private static FrozenCells frozenCells(SortableArea area, AbstractContainerMenu menu) {
+        return Bundles.cellsOf(area, menu, ModConfig.guardBundles());
     }
 
     /**

@@ -141,6 +141,16 @@ final class ConfigScreen {
                 .setSaveConsumer(sortUnknown::set)
                 .build());
 
+        Slot<Boolean> guardBundles = new Slot<>(current.guardBundles());
+        general.addEntry(entries
+                .startBooleanToggle(
+                        Component.translatable("bento-sort.config.guard-bundles"),
+                        current.guardBundles())
+                .setDefaultValue(true)
+                .setTooltip(Component.translatable("bento-sort.config.guard-bundles.tooltip"))
+                .setSaveConsumer(guardBundles::set)
+                .build());
+
         Slot<List<String>> familyLines = new Slot<>(FamilyLines.writeAll(current.families()));
         general.addEntry(entries
                 .startStrList(
@@ -170,6 +180,7 @@ final class ConfigScreen {
                     .withSortOnOpen(sortOnOpen.get())
                     .withDepositMode(depositMode.get())
                     .withSortUnknownMenus(sortUnknown.get())
+                    .withGuardBundles(guardBundles.get())
                     .withFamilies(families);
             ModConfig.replace(next);
         });

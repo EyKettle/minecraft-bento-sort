@@ -5,7 +5,6 @@ import io.github.eykettle.bentosort.click.ClickPlanner;
 import io.github.eykettle.bentosort.click.CursorInventory;
 import io.github.eykettle.bentosort.family.StackKey;
 import io.github.eykettle.bentosort.layout.ContainerShape;
-import io.github.eykettle.bentosort.layout.Region;
 import io.github.eykettle.bentosort.layout.RegionLayout;
 import java.util.ArrayList;
 import java.util.List;
@@ -65,27 +64,73 @@ public sealed interface SortDecision {
      * @param shape          the grid the container forms
      * @param settings       the player's layout configuration
      * @param maxStackSizeOf how many of a stack kind fit in one cell
+     * @param frozen         the cells the sort may not touch
      */
     static SortDecision wholeContainer(List<SlotTarget.SlotState> cells, ContainerShape shape,
-            LayoutSettings settings, ToIntFunction<StackKey> maxStackSizeOf) {
-        List<ItemStackSpec> contents = ContainerContents.of(cells, maxStackSizeOf);
-        LayoutPlanner planner = settings.plannerFor(shape);
+            LayoutSettings settings, ToIntFunction<StackKey> maxStackSizeOf,
+            FrozenCells frozen) {
+        List<ItemStackSpec> contents = ContainerContents.of(cells, frozen, maxStackSizeOf);
+        LayoutPlanner planner = settings.plannerFor(shape).withFrozen(frozen);
         LayoutPlanner.Result result = planner.arrange(contents);
-        int available = settings.layoutOf(shape).regionCount();
+        int available = RegionLayout.of(shape, settings.widthPolicy(), frozen.indices())
+                .regionCount();
         if (result.overflowed()) {
+            // The guard takes a cell and the stack inside it out of the layout together,
+            // so it never leaves a stack behind that has nowhere to go: an overflow here
+            // means the contents the sort may move do not fit, whatever else is in the
+            // box. Blaming the bags would name a remedy that does not exist.
             return new DoesNotFit(result.placement().regionsNeeded(), available);
         }
-        SlotTarget target = SlotTarget.from(result.placement());
-        ClickPlanner clickPlanner = new ClickPlanner(maxStackSizeOf);
-        CursorInventory current = CursorInventory.holding(cells, maxStackSizeOf);
-        if (clickPlanner.isSettled(current, target)) {
+        SlotTarget target = SlotTarget.from(result.placement(), cells, frozen);
+
+        // The walk runs over the cells the sort may change and nothing else. Leaving
+        // a frozen cell in it would be leaving a cell the walk could pour a stack
+        // into, which is the one thing the guard exists to prevent; taking it out
+        // makes that unreachable rather than merely checked for.
+        List<Integer> free = freeCells(cells.size(), frozen);
+        if (free.isEmpty()) {
+            // Every cell is protected, so there is nothing a sort may move and nothing
+            // it could be asked to move: the container is arranged as far as a sort
+            // is concerned.
             return new AlreadyArranged();
         }
-        List<Click> clicks = clickPlanner.plan(current, target);
+        List<SlotTarget.SlotState> freeNow = new ArrayList<>(free.size());
+        List<SlotTarget.SlotState> freeTarget = new ArrayList<>(free.size());
+        for (int cell : free) {
+            freeNow.add(cells.get(cell));
+            freeTarget.add(target.at(cell));
+        }
+        ClickPlanner clickPlanner = new ClickPlanner(maxStackSizeOf);
+        CursorInventory current = CursorInventory.holding(freeNow, maxStackSizeOf);
+        SlotTarget narrowed = SlotTarget.of(1, freeTarget);
+        if (clickPlanner.isSettled(current, narrowed)) {
+            return new AlreadyArranged();
+        }
+        List<Click> clicks = clickPlanner.plan(current, narrowed);
         if (clicks.isEmpty()) {
             return new CannotRearrange();
         }
-        return new Clicks(clicks);
+        return new Clicks(onContainerCells(clicks, free));
+    }
+
+    /** Every cell a sort may change, ascending. */
+    private static List<Integer> freeCells(int cellCount, FrozenCells frozen) {
+        List<Integer> free = new ArrayList<>(cellCount);
+        for (int cell = 0; cell < cellCount; cell++) {
+            if (!frozen.contains(cell)) {
+                free.add(cell);
+            }
+        }
+        return free;
+    }
+
+    /** Rewrites clicks over the free cells as clicks over the container's own cells. */
+    private static List<Click> onContainerCells(List<Click> clicks, List<Integer> free) {
+        List<Click> mapped = new ArrayList<>(clicks.size());
+        for (Click click : clicks) {
+            mapped.add(new Click(free.get(click.cell()), click.button()));
+        }
+        return mapped;
     }
 
     /**
@@ -99,27 +144,31 @@ public sealed interface SortDecision {
      * the strip's first cell; the caller maps them back to the container.
      *
      * @param cells          the container's contents in grid order
-     * @param region         the strip being sorted
+     * @param stripCells     the strip's cells in fill order, with any cell the sort may
+     *                       not touch already left out
      * @param settings       the player's layout configuration
      * @param maxStackSizeOf how many of a stack kind fit in one cell
      */
-    static SortDecision singleRegion(List<SlotTarget.SlotState> cells, Region region,
+    static SortDecision singleRegion(List<SlotTarget.SlotState> cells, List<Integer> stripCells,
             LayoutSettings settings, ToIntFunction<StackKey> maxStackSizeOf) {
+        if (stripCells.isEmpty()) {
+            return new CannotRearrange();
+        }
         List<ItemStackSpec> contents =
-                ContainerContents.ofRange(cells, region.cellIndices(), maxStackSizeOf);
-        LayoutPlanner planner = settings.plannerFor(new ContainerShape(region.cellCount(), 1));
-        Optional<SlotTarget> target = planner.targetWithin(region.cellCount(), contents);
+                ContainerContents.ofRange(cells, stripCells, maxStackSizeOf);
+        LayoutPlanner planner = settings.plannerFor(new ContainerShape(stripCells.size(), 1));
+        Optional<SlotTarget> target = planner.targetWithin(stripCells.size(), contents);
         if (target.isEmpty()) {
             // Reading N cells out and laying them back into N cells always fits, so
             // this is a guard rather than a state a player can reach.
             return new CannotRearrange();
         }
-        List<SlotTarget.SlotState> stripCells = new ArrayList<>(region.cellCount());
-        for (int cellIndex : region.cellIndices()) {
-            stripCells.add(cells.get(cellIndex));
+        List<SlotTarget.SlotState> stripStates = new ArrayList<>(stripCells.size());
+        for (int cellIndex : stripCells) {
+            stripStates.add(cells.get(cellIndex));
         }
         ClickPlanner clickPlanner = new ClickPlanner(maxStackSizeOf);
-        CursorInventory current = CursorInventory.holding(stripCells, maxStackSizeOf);
+        CursorInventory current = CursorInventory.holding(stripStates, maxStackSizeOf);
         if (clickPlanner.isSettled(current, target.get())) {
             return new AlreadyArranged();
         }

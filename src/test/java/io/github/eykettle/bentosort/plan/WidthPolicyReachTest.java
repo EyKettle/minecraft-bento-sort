@@ -96,9 +96,9 @@ class WidthPolicyReachTest {
         // how many regions exist. What must not happen is the count being taken
         // from a cut the settings did not ask for.
         SortDecision greedy = SortDecision.wholeContainer(contents, sevenWide,
-                settings(RegionWidthPolicy.GREEDY), SIXTY_FOUR);
+                settings(RegionWidthPolicy.GREEDY), SIXTY_FOUR, FrozenCells.none());
         SortDecision even = SortDecision.wholeContainer(contents, sevenWide,
-                settings(RegionWidthPolicy.EVEN), SIXTY_FOUR);
+                settings(RegionWidthPolicy.EVEN), SIXTY_FOUR, FrozenCells.none());
 
         assertInstanceOf(SortDecision.AlreadyArranged.class, greedy);
         assertInstanceOf(SortDecision.AlreadyArranged.class, even);

@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * The regions of a container in placement order.
@@ -40,20 +41,41 @@ public final class RegionLayout {
     }
 
     public static RegionLayout of(ContainerShape shape, RegionWidthPolicy policy) {
+        return of(shape, policy, Set.of());
+    }
+
+    /**
+     * The layout of a container, with some of its cells left out.
+     *
+     * <p>An omitted cell belongs to no region. Nothing is laid out into it and
+     * nothing is read out of it, which is what a cell a sort may not touch needs:
+     * a strip that still listed it would be a strip whose contents could be moved
+     * by the very layout that was meant to leave them alone.
+     *
+     * <p>A strip whose cells are all omitted is dropped rather than kept empty, and
+     * the remaining strips are numbered again from zero, so placement order stays a
+     * run of whole regions with no gap in it.
+     */
+    public static RegionLayout of(ContainerShape shape, RegionWidthPolicy policy,
+            Set<Integer> omitted) {
         if (shape.isSingleRow()) {
-            return singleRow(shape, policy);
+            return singleRow(shape, policy, omitted);
         }
         int[] strips = splitIntoStrips(shape.width(), policy);
         List<Region> regions = new ArrayList<>();
-        int ordinal = 0;
         int columnStart = 0;
         for (int stripWidth : strips) {
             for (int row = 0; row < shape.height(); row++) {
                 List<Integer> cells = new ArrayList<>(stripWidth);
                 for (int offset = 0; offset < stripWidth; offset++) {
-                    cells.add(shape.indexOf(columnStart + offset, row));
+                    int cell = shape.indexOf(columnStart + offset, row);
+                    if (!omitted.contains(cell)) {
+                        cells.add(cell);
+                    }
                 }
-                regions.add(new Region(ordinal++, columnStart, row, cells));
+                if (!cells.isEmpty()) {
+                    regions.add(new Region(regions.size(), columnStart, row, cells));
+                }
             }
             columnStart += stripWidth;
         }
@@ -65,10 +87,14 @@ public final class RegionLayout {
      * regions are dropped and each cell stands as its own region: items pack
      * along the row without reserving neighbouring cells.
      */
-    private static RegionLayout singleRow(ContainerShape shape, RegionWidthPolicy policy) {
+    private static RegionLayout singleRow(ContainerShape shape, RegionWidthPolicy policy,
+            Set<Integer> omitted) {
         List<Region> regions = new ArrayList<>(shape.width());
         for (int column = 0; column < shape.width(); column++) {
-            regions.add(new Region(column, column, 0, List.of(shape.indexOf(column, 0))));
+            int cell = shape.indexOf(column, 0);
+            if (!omitted.contains(cell)) {
+                regions.add(new Region(regions.size(), column, 0, List.of(cell)));
+            }
         }
         return new RegionLayout(shape, policy, List.copyOf(regions), shape.width());
     }

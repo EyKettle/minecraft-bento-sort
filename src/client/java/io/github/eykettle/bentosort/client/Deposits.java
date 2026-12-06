@@ -1,5 +1,6 @@
 package io.github.eykettle.bentosort.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import io.github.eykettle.bentosort.deposit.DepositMode;
 import io.github.eykettle.bentosort.deposit.DepositPayload;
 import io.github.eykettle.bentosort.deposit.DepositPlanner;
@@ -13,6 +14,7 @@ import java.util.Optional;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -42,13 +44,6 @@ final class Deposits {
     }
 
     /**
-     * Whether this click was taken over, in which case the vanilla click must not run.
-     *
-     * <p>Returning true leaves the shift-click doing nothing at all, because the payload
-     * carries the whole intention. Returning false lets the game handle it as it always
-     * has.
-     */
-    /**
      * How many client ticks to let pass before sorting what a vanilla shift-click did.
      *
      * <p>One. The game predicts the click locally before it returns from the mouse event,
@@ -60,9 +55,20 @@ final class Deposits {
     /** Ticks left before the sort that follows a vanilla shift-click, or zero for none. */
     private static int sortInTicks;
 
-    static boolean intercept(AbstractContainerScreen<?> screen, int button,
-            boolean shiftDown) {
-        if (button != 0 || !shiftDown) {
+    /**
+     * Whether this click was taken over, in which case the vanilla click must not run.
+     *
+     * <p>The click is passed whole rather than as a button number. Two numbering schemes
+     * reach this class and both are plain ints: a mouse button is numbered by the game's
+     * input constants, a menu button by the container protocol, and they disagree. Taking
+     * the event keeps each number with the declaration that gave it its meaning.
+     *
+     * <p>Returning true leaves the shift-click doing nothing at all, because the payload
+     * carries the whole intention. Returning false lets the game handle it as it always
+     * has.
+     */
+    static boolean intercept(AbstractContainerScreen<?> screen, MouseButtonEvent event) {
+        if (event.button() != InputConstants.MOUSE_BUTTON_LEFT || !event.hasShiftDown()) {
             return false;
         }
         Minecraft client = Minecraft.getInstance();

@@ -108,8 +108,7 @@ final class ScreenHooks {
             ScreenKeyboardEvents.afterKeyPress(screen).register(
                     (pressed, event) -> onKeyPressed(client, containerScreen, panelNotice, event));
             ScreenMouseEvents.allowMouseClick(screen).register(
-                    (clicked, event) -> !Deposits.intercept(containerScreen, event.button(),
-                            event.hasShiftDown()));
+                    (clicked, event) -> !Deposits.intercept(containerScreen, event));
             ScreenEvents.remove(screen).register(removed -> {
                 notice = null;
                 panelNotice.clear();

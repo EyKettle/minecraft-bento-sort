@@ -42,15 +42,18 @@ class SortRunTest {
         int index = 0;
         for (int row = 0; row < 3; row++) {
             for (int column = 0; column < 9; column++) {
-                slots.add(new OwnedSlot(index++, 8 + column * 18, 18 + row * 18, 1, true, false));
+                slots.add(new OwnedSlot(index, 8 + column * 18, 18 + row * 18, 1,
+                        row * 9 + column, true));
+                index++;
             }
         }
-        return SortableArea.of(slots, -1, -1).orElseThrow();
+        return SortableArea.of(slots, SortableArea.containerMeant(slots, -1, -1, false), -1)
+                .orElseThrow();
     }
 
     private static SortRun.Start press(List<SlotTarget.SlotState> cells, int hovered,
             boolean whole) {
-        return SortRun.press(cells, chest(), hovered, whole,
+        return SortRun.press(SortRequest.press(chest(), hovered, whole), cells,
                 LayoutSettings.defaults(), item -> SIXTY_FOUR, 1, false, ClickPace.INSTANT);
     }
 
@@ -98,7 +101,7 @@ class SortRunTest {
 
     @Test
     void aBusyCursorIsRefusedBeforeAnythingElse() {
-        SortRun.Start start = SortRun.press(cells(), chest(), -1, true,
+        SortRun.Start start = SortRun.press(SortRequest.press(chest(), -1, true), cells(),
                 LayoutSettings.defaults(), item -> SIXTY_FOUR, 1, true, ClickPace.INSTANT);
         assertEquals("bento-sort.notice.cursor-busy", messageOf(start).key());
     }

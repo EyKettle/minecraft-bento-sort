@@ -6,13 +6,19 @@ import io.github.eykettle.bentosort.click.ClickPace;
 import io.github.eykettle.bentosort.click.SettleDetector;
 import io.github.eykettle.bentosort.family.StackKey;
 import io.github.eykettle.bentosort.plan.OpenSortGate;
+import io.github.eykettle.bentosort.plan.OpenSortGates;
 import io.github.eykettle.bentosort.plan.SlotTarget;
 import io.github.eykettle.bentosort.plan.SortMessages;
+import io.github.eykettle.bentosort.plan.SortRequest;
 import io.github.eykettle.bentosort.plan.SortRun;
+import io.github.eykettle.bentosort.slots.MenuKind;
+import io.github.eykettle.bentosort.slots.OpenedMenu;
 import io.github.eykettle.bentosort.slots.OwnedSlot;
 import io.github.eykettle.bentosort.slots.SortableArea;
 import java.util.List;
+import java.util.Optional;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
@@ -54,12 +60,10 @@ final class ScreenHooks {
 
     private static Notice notice;
 
-    private static int containerId = -1;
-
     private static SortableArea area;
 
-    /** The gate that decides when a freshly opened container has arrived. */
-    private static OpenSortGate openGate;
+    /** The gate for the open menu, keyed by which menu that is. */
+    private static final OpenSortGates openGates = new OpenSortGates();
 
     /**
      * Reads the player's configuration once, at client start.
@@ -79,13 +83,24 @@ final class ScreenHooks {
     /** What was wrong with the configuration file, said on the first container opened. */
     private static List<String> startUpProblems = List.of();
 
+    /**
+     * Holds the game's category pages, which a layout needs and the configuration
+     * cannot read for itself.
+     */
+    private static final ItemGroupPages PAGES = new ItemGroupPages(ScreenHooks::world);
+
     static void install() {
+        ModConfig.usePages(PAGES);
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
             if (!(screen instanceof AbstractContainerScreen<?> containerScreen)) {
                 return;
             }
             Notice panelNotice = new Notice();
             notice = panelNotice;
+            // One gate per screen. The gate remembers that it already sorted this
+            // container, and a field shared across screens would carry that memory into
+            // the next chest, which would then never be sorted at all.
+            openGates.forget();
             reportStartUpProblems(panelNotice);
             ScreenEvents.afterForeground(screen).register(
                     (drawn, graphics, mouseX, mouseY, tickDelta) ->
@@ -98,14 +113,33 @@ final class ScreenHooks {
             ScreenEvents.remove(screen).register(removed -> {
                 notice = null;
                 panelNotice.clear();
-                run = null;
-                settle = null;
-                area = null;
-                containerId = -1;
-                openGate = null;
+                openGates.forget();
+                forget();
             });
         });
         ClientTickEvents.END_CLIENT_TICK.register(ScreenHooks::tick);
+    }
+
+    /**
+     * What the category pages are built against, or null before a world is joined.
+     *
+     * <p>The pages are built from the registries of the world the player is in, and a
+     * player who has not joined one has none. Answering null makes the page reader wait
+     * rather than build against an empty registry and remember the emptiness.
+     */
+    private static ItemGroupPages.World world() {
+        Minecraft client = Minecraft.getInstance();
+        if (client.player == null || client.level == null) {
+            return null;
+        }
+        return new ItemGroupPages.World(
+                client.level.enabledFeatures(),
+                // The same answer the creative screen uses to decide whether the
+                // operator page is offered: building and the gamemaster permission
+                // both, which is what makes a page's contents the ones this player
+                // would actually see.
+                client.player.canUseGameMasterBlocks(),
+                client.level.registryAccess());
     }
 
     /**
@@ -152,50 +186,52 @@ final class ScreenHooks {
             return;
         }
         notice = panelNotice;
-        start(client, screen, press == BentoSortClient.Press.STRIP);
-    }
-
-    /** Decides what the press asks for and either shows a notice or starts a run. */
-    private static void start(Minecraft client, AbstractContainerScreen<?> screen, boolean strip) {
-        start(client, screen, strip, true);
+        // The pointer decides which container both presses mean: a chest screen holds
+        // the player's inventory too, and pointing at it is how a player asks to sort
+        // their own things. With the pointer over neither, the container wins.
+        start(client, screen, press == BentoSortClient.Press.STRIP, hoveredMenuIndex(screen));
     }
 
     /**
      * Decides what the press asks for, and starts a run.
      *
-     * @param announce whether words are owed when nothing can be done. A key press is a
-     *                 request and deserves an answer; a sort that follows a deposit is a
-     *                 consequence of one, and the player did not ask for it separately.
+     * <p>The area is found here, once, from the pointer position the caller read. A
+     * run that looked it up again when it began would be answering a question this
+     * method has already answered, and looking it up from a different position is a
+     * way to sort a container the player did not point at.
+     *
+     * @param strip       whether the press asks for the strip under the pointer
+     * @param hoveredMenu the menu slot under the pointer, or a negative number for none
      */
     private static void start(Minecraft client, AbstractContainerScreen<?> screen, boolean strip,
-            boolean announce) {
+            int hoveredMenu) {
         if (notice == null) {
             return;
         }
         AbstractContainerMenu menu = screen.getMenu();
-        MenuKinds.Reach reach = MenuKinds.reach(screen, hoveredIndex(screen));
-        if (!(reach instanceof MenuKinds.Reach.Area chosen)) {
-            if (announce) {
-                notice.show(refusal(reach));
-            }
+        OpenedMenu opened = MenuReader.read(menu, client.player);
+        SortRequest.Aim aim = SortRequest.aim(opened, hoveredMenu,
+                ModConfig.settings().sortUnknownMenus());
+        Optional<SortableArea> chosen = SortRequest.areaOf(aim);
+        if (chosen.isEmpty()) {
+            Refusals.of(aim).ifPresent(notice::show);
             return;
         }
-        area = chosen.area();
-        containerId = menu.containerId;
-        List<SlotTarget.SlotState> cells = MenuReader.contents(area, menu);
-        int hoveredCell = HoveredSlot.cellOf(area.slots(), HoveredSlot.hoveredOf(screen));
+        SortableArea sortable = chosen.get();
+        area = sortable;
+        List<SlotTarget.SlotState> cells = MenuReader.contents(sortable, menu);
+        int hoveredCell = HoveredSlot.cellOf(sortable.slots(), HoveredSlot.hoveredOf(screen));
         boolean cursorBusy = !menu.getCarried().isEmpty();
 
-        SortRun.Start start = SortRun.press(cells, area, hoveredCell, !strip,
-                ModConfig.settings(),
-                stack -> maxStackSizeOf(stack, menu, area), containerId, cursorBusy,
+        SortRequest request = SortRequest.press(sortable, hoveredCell, !strip);
+        SortRun.Start start = SortRun.press(request, cells, ModConfig.settings(),
+                stack -> maxStackSizeOf(stack, menu, sortable), menu.containerId, cursorBusy,
                 ModConfig.pace());
         if (start instanceof SortRun.Start.Stopped stopped) {
-            if (announce) {
+            if (request.announce()) {
                 notice.show(stopped.message());
             }
-            area = null;
-            containerId = -1;
+            forget();
             return;
         }
         SortRun.Start.Started started = (SortRun.Start.Started) start;
@@ -206,17 +242,36 @@ final class ScreenHooks {
     }
 
     /**
-     * The words that go with a screen this mod will not touch.
+     * Starts the sort a request asks for, from an area the caller already found.
      *
-     * <p>A container whose slots do not line up gets its own sentence, because the
-     * player may still expect that one to sort and needs to know why it did not. The
-     * other two are the screens this mod never acts on, and one sentence covers both.
+     * <p>Used by the paths that were not started by a key press: a sort that follows a
+     * deposit, and one that happens when a container opens. Both have already decided
+     * which container they mean, and neither owes the player words when there is
+     * nothing to do.
      */
-    private static SortMessages.Message refusal(MenuKinds.Reach reach) {
-        if (reach instanceof MenuKinds.Reach.NoGrid) {
-            return new SortMessages.Message("bento-sort.notice.no-grid");
+    private static void start(Minecraft client, AbstractContainerScreen<?> screen,
+            SortRequest request, SortableArea sortable) {
+        if (notice == null) {
+            return;
         }
-        return new SortMessages.Message("bento-sort.notice.not-storage");
+        AbstractContainerMenu menu = screen.getMenu();
+        area = sortable;
+        List<SlotTarget.SlotState> cells = MenuReader.contents(sortable, menu);
+        SortRun.Start start = SortRun.press(request, cells, ModConfig.settings(),
+                stack -> maxStackSizeOf(stack, menu, sortable), menu.containerId,
+                !menu.getCarried().isEmpty(), ModConfig.pace());
+        if (start instanceof SortRun.Start.Stopped stopped) {
+            if (request.announce()) {
+                notice.show(stopped.message());
+            }
+            forget();
+            return;
+        }
+        SortRun.Start.Started started = (SortRun.Start.Started) start;
+        settle = new SettleDetector(SETTLE_TIMEOUT_TICKS);
+        run = started.run();
+        dispatch(client, screen, started.first());
+        drain(client, screen);
     }
 
     /**
@@ -265,10 +320,7 @@ final class ScreenHooks {
             return;
         }
         if (outcome instanceof SortRun.Outcome.Finished) {
-            run = null;
-            settle = null;
-            area = null;
-            containerId = -1;
+            forget();
             return;
         }
         if (outcome instanceof SortRun.Outcome.Idle) {
@@ -276,11 +328,15 @@ final class ScreenHooks {
         }
         if (outcome instanceof SortRun.Outcome.Notice shown) {
             notice.show(shown.message());
-            run = null;
-            settle = null;
-            area = null;
-            containerId = -1;
+            forget();
         }
+    }
+
+    /** Forgets any run in progress, which is what every ending does. */
+    private static void forget() {
+        run = null;
+        settle = null;
+        area = null;
     }
 
     /** Sends one slot click to the server. */
@@ -301,6 +357,17 @@ final class ScreenHooks {
      * finished by the time a tick comes round; one that is still here is paced, and
      * a paced run is the only kind that waits for a settlement.
      */
+    /**
+     * The menu slot the pointer is over, or a negative number when it is over none.
+     *
+     * <p>Read from the screen's own hovered slot rather than from the mouse position,
+     * so a slot partly under the pointer counts the way the game counts it.
+     */
+    private static int hoveredMenuIndex(AbstractContainerScreen<?> screen) {
+        Slot hovered = HoveredSlot.hoveredOf(screen);
+        return hovered == null ? -1 : hovered.index;
+    }
+
     private static void tick(Minecraft client) {
         OptionalScreens.openPending();
         sortAfterDeposit(client);
@@ -310,10 +377,7 @@ final class ScreenHooks {
         }
         Screen current = client.gui.screen();
         if (!(current instanceof AbstractContainerScreen<?> screen)) {
-            run = null;
-            settle = null;
-            area = null;
-            containerId = -1;
+            forget();
             return;
         }
         settle.tick();
@@ -337,7 +401,10 @@ final class ScreenHooks {
         if (!(client.gui.screen() instanceof AbstractContainerScreen<?> screen)) {
             return;
         }
-        start(client, screen, false, false);
+        OpenedMenu opened = MenuReader.read(screen.getMenu(), client.player);
+        SortRequest.areaOf(SortRequest.aim(opened, -1, ModConfig.settings().sortUnknownMenus()))
+                .ifPresent(sortable -> start(client, screen, SortRequest.afterTransfer(sortable),
+                        sortable));
     }
 
     /**
@@ -348,9 +415,9 @@ final class ScreenHooks {
      * fires once per screen: a player who opens a chest, takes something out and puts
      * it back has not asked for the chest to be rearranged again.
      *
-     * <p>Only containers, never the player's own inventory screen. Pressing a key is
-     * a moment the player chose; opening a chest to look inside is not, and a sort
-     * that runs on every inventory open would rearrange the one place the player
+     * <p>Only a container, never the screen that is the player's own inventory. Pressing
+     * a key is a moment the player chose; opening a chest to look inside is not, and a
+     * sort that ran on every inventory open would rearrange the one place the player
      * arranges by hand.
      */
     private static void sortOnOpen(Minecraft client) {
@@ -358,26 +425,32 @@ final class ScreenHooks {
             return;
         }
         Screen current = client.gui.screen();
-        if (!(current instanceof AbstractContainerScreen<?> screen)
-                || !(MenuKinds.reach(screen, -1) instanceof MenuKinds.Reach.Area)
-                || !screen.getMenu().getCarried().isEmpty()) {
-            openGate = null;
+        if (!(current instanceof AbstractContainerScreen<?> screen)) {
+            openGates.forget();
             return;
         }
-        if (openGate == null) {
-            openGate = new OpenSortGate();
+        OpenedMenu opened = MenuReader.read(screen.getMenu(), client.player);
+        if (opened.kind() == MenuKind.OWN_INVENTORY) {
+            openGates.forget();
+            return;
         }
-        OpenSortGate.Step step = openGate.advance(
-                fingerprint(screen.getMenu()), OPEN_SETTLE_TICKS);
+        Optional<SortableArea> chosen =
+                SortRequest.areaOf(SortRequest.aim(opened, -1,
+                        ModConfig.settings().sortUnknownMenus()));
+        if (chosen.isEmpty()) {
+            openGates.forget();
+            return;
+        }
+        // The gate belongs to this menu, not to the cursor. A player who picks a stack up
+        // and puts it back is still looking at the same container they already had
+        // sorted; forgetting that on every cursor move would sort the chest again after
+        // every click they make, which is a rearrange they did not ask for on every
+        // action they did.
+        OpenSortGate.Step step = openGates.advance(
+                screen.getMenu().containerId, fingerprint(screen.getMenu()), OPEN_SETTLE_TICKS);
         if (step == OpenSortGate.Step.SORT) {
-            start(client, screen, false);
+            start(client, screen, SortRequest.onOpen(chosen.get()), chosen.get());
         }
-    }
-
-    /** The index of the menu slot under the pointer, or a negative number for none. */
-    private static int hoveredIndex(AbstractContainerScreen<?> screen) {
-        Slot hovered = HoveredSlot.hoveredOf(screen);
-        return hovered == null ? -1 : hovered.index;
     }
 
     /**

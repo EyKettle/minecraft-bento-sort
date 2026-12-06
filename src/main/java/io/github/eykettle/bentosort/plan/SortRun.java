@@ -89,28 +89,26 @@ public final class SortRun {
     /**
      * Decides what a press does.
      *
-     * @param cells          the sortable area's contents in grid order
-     * @param area           the area the player asked to sort
-     * @param hoveredCell    the cell under the pointer, or a negative number for none
-     * @param wholeContainer whether the press asks for the whole container
+     * @param request        what the player asked for, and over which slots
+     * @param cells          the area's contents in grid order
      * @param settings       the player's layout configuration
      * @param maxStackSizeOf how many of a stack kind fit in one cell
      * @param containerId    the menu the clicks belong to
      * @param cursorBusy     whether the player is already carrying a stack
      */
-    public static Start press(List<SlotTarget.SlotState> cells, SortableArea area,
-            int hoveredCell, boolean wholeContainer, LayoutSettings settings,
-            ToIntFunction<StackKey> maxStackSizeOf, int containerId, boolean cursorBusy,
-            ClickPace pace) {
+    public static Start press(SortRequest request, List<SlotTarget.SlotState> cells,
+            LayoutSettings settings, ToIntFunction<StackKey> maxStackSizeOf, int containerId,
+            boolean cursorBusy, ClickPace pace) {
         if (cursorBusy) {
             return stopped("bento-sort.notice.cursor-busy");
         }
-        if (wholeContainer) {
+        SortableArea area = request.area();
+        if (request.wholeContainer()) {
             SortDecision decision =
                     SortDecision.wholeContainer(cells, area.grid().shape(), settings, maxStackSizeOf);
             return carryOut(decision, Optional.empty(), containerId, pace);
         }
-        Optional<Region> strip = stripAt(area, hoveredCell, settings);
+        Optional<Region> strip = stripAt(area, request.hoveredCell(), settings);
         if (strip.isEmpty()) {
             return stopped("bento-sort.notice.no-strip");
         }

@@ -5,6 +5,26 @@ that does not have one. The section under a heading is what the GitHub Release
 shows, so it is written for a player deciding whether to update rather than as a
 list of commits.
 
+## [0.2.0] — 2026-12-06
+
+### Added
+
+- Managed deposit. With it on, a shift-clicked stack goes straight to the region
+  its item belongs to instead of the first free cell, so a deposit no longer
+  needs a sort afterwards. Off by default; change it in the settings screen, with
+  `/bentosort managed-deposit`, or under `managedDeposit` in `config/bento-sort.json`.
+- A server half. The mod now loads on a dedicated server, where it answers the
+  deposit request a client sends. On a server without it a shift-click still works:
+  the vanilla click runs and a sort follows it.
+- Compacting, sort-on-open, width policy and click pace join the settings screen,
+  alongside the family table that was already there.
+
+### Fixed
+
+- A shift-click inside a crafting table sorted the grid mid-recipe. Every path
+  that acts on a container now asks one gate what the open screen allows, rather
+  than each path deciding for itself.
+
 ## [0.1.1] — 2026-12-05
 
 ### Changed

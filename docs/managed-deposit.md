@@ -7,9 +7,9 @@ storage land. Transfers back to the player keep their original behavior.
 
 | Mode | Shift-click and Shift-drag into storage | Mouse Tweaks wheel push into storage |
 | --- | --- | --- |
-| Off (default) | Unchanged | Unchanged |
-| Performance | Direct placement with a supporting server; otherwise unchanged | Direct placement without needing server support |
-| Always | Direct placement with a supporting server; otherwise sort once after the transfer gesture ends and the cursor is empty | Direct placement without needing server support |
+| Off (`OFF`, default) | Unchanged | Unchanged |
+| Direct placement only (`PERFORMANCE`) | Direct placement with a supporting server; otherwise unchanged | Direct placement without needing server support |
+| Allow follow-up sorting (`ALWAYS`) | Direct placement with a supporting server; otherwise sort once after the transfer gesture ends and the cursor is empty | Direct placement without needing server support |
 
 Direct placement reads the current regions. It refills matching stacks, then
 uses free cells in regions holding the same group. Only after that can it claim

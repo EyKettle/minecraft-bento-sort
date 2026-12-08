@@ -71,41 +71,32 @@ final class ConfigScreen {
                 Component.translatable("bento-sort.config.category.general"));
 
         Slot<RegionWidthPolicy> chosen = new Slot<>(current.widthPolicy());
+        Choices widths = new Choices("width-policy");
         general.addEntry(entries
-                .startEnumSelector(
-                        Component.translatable("bento-sort.config.width-policy"),
-                        RegionWidthPolicy.class,
-                        current.widthPolicy())
+                .startEnumSelector(widths.title(), RegionWidthPolicy.class, current.widthPolicy())
                 .setDefaultValue(() -> RegionWidthPolicy.GREEDY)
-                .setEnumNameProvider(Choices::labelOf)
-                .setTooltip(Choices.helpFor(
-                        RegionWidthPolicy.values(), "bento-sort.config.width-policy.tooltip."))
+                .setEnumNameProvider(widths::labelOf)
+                .setTooltip(widths.helpFor(RegionWidthPolicy.values()))
                 .setSaveConsumer(chosen::set)
                 .build());
 
         Slot<ClickPace> pace = new Slot<>(current.pace());
+        Choices paces = new Choices("pace");
         general.addEntry(entries
-                .startEnumSelector(
-                        Component.translatable("bento-sort.config.pace"),
-                        ClickPace.class,
-                        current.pace())
+                .startEnumSelector(paces.title(), ClickPace.class, current.pace())
                 .setDefaultValue(() -> ClickPace.INSTANT)
-                .setEnumNameProvider(Choices::labelOf)
-                .setTooltip(Choices.helpFor(
-                        ClickPace.values(), "bento-sort.config.pace.tooltip."))
+                .setEnumNameProvider(paces::labelOf)
+                .setTooltip(paces.helpFor(ClickPace.values()))
                 .setSaveConsumer(pace::set)
                 .build());
 
         Slot<CompactMode> compact = new Slot<>(current.compact());
+        Choices compactModes = new Choices("compact");
         general.addEntry(entries
-                .startEnumSelector(
-                        Component.translatable("bento-sort.config.compact"),
-                        CompactMode.class,
-                        current.compact())
+                .startEnumSelector(compactModes.title(), CompactMode.class, current.compact())
                 .setDefaultValue(() -> CompactMode.AUTO)
-                .setEnumNameProvider(Choices::labelOf)
-                .setTooltip(Choices.helpFor(
-                        CompactMode.values(), "bento-sort.config.compact.tooltip."))
+                .setEnumNameProvider(compactModes::labelOf)
+                .setTooltip(compactModes.helpFor(CompactMode.values()))
                 .setSaveConsumer(compact::set)
                 .build());
 
@@ -120,15 +111,12 @@ final class ConfigScreen {
                 .build());
 
         Slot<DepositMode> depositMode = new Slot<>(current.depositMode());
+        Choices depositModes = new Choices("deposit-mode");
         general.addEntry(entries
-                .startEnumSelector(
-                        Component.translatable("bento-sort.config.deposit-mode"),
-                        DepositMode.class,
-                        current.depositMode())
+                .startEnumSelector(depositModes.title(), DepositMode.class, current.depositMode())
                 .setDefaultValue(() -> DepositMode.OFF)
-                .setEnumNameProvider(Choices::labelOf)
-                .setTooltip(Choices.helpFor(
-                        DepositMode.values(), "bento-sort.config.deposit-mode.tooltip."))
+                .setEnumNameProvider(depositModes::labelOf)
+                .setTooltip(depositModes.helpFor(DepositMode.values()))
                 .setSaveConsumer(depositMode::set)
                 .build());
 

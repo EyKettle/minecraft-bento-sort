@@ -1,156 +1,153 @@
 package io.github.eykettle.bentosort.client;
 
-import com.mojang.blaze3d.platform.InputConstants;
+import io.github.eykettle.bentosort.deposit.DepositFollowUp;
 import io.github.eykettle.bentosort.deposit.DepositMode;
 import io.github.eykettle.bentosort.deposit.DepositPayload;
 import io.github.eykettle.bentosort.deposit.DepositPlanner;
 import io.github.eykettle.bentosort.deposit.DepositRoute;
+import io.github.eykettle.bentosort.deposit.DepositService;
+import io.github.eykettle.bentosort.deposit.PredictedDepositPayload;
+import io.github.eykettle.bentosort.family.StackKey;
+import io.github.eykettle.bentosort.plan.LayoutSettings;
 import io.github.eykettle.bentosort.plan.SlotTarget;
-import io.github.eykettle.bentosort.slots.MenuKind;
-import io.github.eykettle.bentosort.slots.OpenedMenu;
 import io.github.eykettle.bentosort.slots.SortableArea;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import org.lwjgl.sdl.SDLMouse;
 
-/**
- * Turns a shift-click into a deposit that lands where the layout says it belongs.
- *
- * <p>A deposit takes a stack from the player's own inventory and puts it in the
- * container. The click whose source is the player's half of the menu is the one that does
- * that: the game pushes a container slot toward the player and a player slot toward the
- * container, so the direction is read off which half the pointer is in rather than
- * assumed.
- *
- * <p>The other direction is left to the game. A shift-click on a container slot moves a
- * stack towards the player, and vanilla fills the hotbar before the main grid; a mod that
- * placed it elsewhere would move stacks out of cells players have learned to expect them
- * in. Where the mod cannot improve on a habit, it keeps the habit.
- *
- * <p>Which route the click takes is {@link DepositRoute}'s answer, and the fact it needs
- * — whether the other side has this mod — comes from the connection. That is why the
- * decision cannot be made once at start-up and is asked at each click instead: a player
- * who joins a server without the mod mid-session gets the route that works there.
- */
-final class Deposits {
+/** Routes deposits into storage without taking over withdrawals. */
+public final class Deposits {
+
+    private static final DepositFollowUp<AbstractContainerScreen<?>> FOLLOW_UP =
+            new DepositFollowUp<>();
 
     private Deposits() {
     }
 
-    /**
-     * How many client ticks to let pass before sorting what a vanilla shift-click did.
-     *
-     * <p>One. The game predicts the click locally before it returns from the mouse event,
-     * so the menu already shows the deposit by the next tick; waiting longer only makes
-     * the stack sit in the wrong cell where the player can see it.
-     */
-    private static final int TICKS_BEFORE_SORT = 1;
-
-    /** Ticks left before the sort that follows a vanilla shift-click, or zero for none. */
-    private static int sortInTicks;
-
-    /**
-     * Whether this click was taken over, in which case the vanilla click must not run.
-     *
-     * <p>The click is passed whole rather than as a button number. Two numbering schemes
-     * reach this class and both are plain ints: a mouse button is numbered by the game's
-     * input constants, a menu button by the container protocol, and they disagree. Taking
-     * the event keeps each number with the declaration that gave it its meaning.
-     *
-     * <p>Returning true leaves the shift-click doing nothing at all, because the payload
-     * carries the whole intention. Returning false lets the game handle it as it always
-     * has.
-     */
-    static boolean intercept(AbstractContainerScreen<?> screen, MouseButtonEvent event) {
-        if (event.button() != InputConstants.MOUSE_BUTTON_LEFT || !event.hasShiftDown()) {
-            return false;
-        }
-        Minecraft client = Minecraft.getInstance();
-        if (client.player == null
-                || ModConfig.settings().depositMode() == DepositMode.OFF) {
-            return false;
-        }
-        Slot hovered = HoveredSlot.hoveredOf(screen);
-        if (hovered == null) {
-            return false;
-        }
-        // A deposit goes from the player's own inventory into the container, so the
-        // stack being deposited is in the player's half of the menu and the slot the
-        // pointer is over is the one it is leaving. The container the stack goes to is
-        // then the one that is not the player's — never the slot under the pointer.
-        if (hovered.container != client.player.getInventory()) {
-            return false;
-        }
-        // The same gate the key press goes through. A crafting grid accepts any item and
-        // forms a rectangle, so nothing about the slots themselves says it is off limits;
-        // only the gate knows that, which is why every caller asks it. The pointer is
-        // passed as absent on purpose: the container meant is the one that is not the
-        // player's, and the pointer is over the player's own half by definition here.
-        OpenedMenu opened = MenuReader.read(screen.getMenu(), client.player);
-        if (opened.kind() == MenuKind.OWN_INVENTORY) {
-            return false;
-        }
-        Optional<SortableArea> allowed = Refusals.area(opened, -1, ModConfig.settings());
-        if (allowed.isEmpty()) {
-            return false;
-        }
-        DepositRoute route = DepositRoute.choose(ModConfig.settings().depositMode(),
-                ClientPlayNetworking.canSend(DepositPayload.TYPE));
-        if (route == DepositRoute.CLIENT) {
-            // The click goes through as vanilla, and the sort that follows puts the stack
-            // where it belongs. A moment of wrong position is the price of working on a
-            // server that cannot place it directly.
-            sortInTicks = TICKS_BEFORE_SORT;
-            return false;
-        }
+    public static void quickMove(AbstractContainerScreen<?> screen, Slot source, Runnable vanilla) {
+        LayoutSettings settings = ModConfig.settings();
+        boolean predicts = ClientPlayNetworking.canSend(PredictedDepositPayload.TYPE);
+        DepositRoute route = DepositRoute.choose(settings.depositMode(),
+                predicts || ClientPlayNetworking.canSend(DepositPayload.TYPE));
         if (route == DepositRoute.VANILLA) {
-            return false;
+            vanilla.run();
+            return;
         }
-        return send(screen.getMenu(), allowed.get(), hovered);
+        Optional<DepositService> view = viewOf(screen, source, settings);
+        if (view.isEmpty()) {
+            vanilla.run();
+            return;
+        }
+        DepositService service = view.get();
+        if (route == DepositRoute.CLIENT) {
+            followVanilla(screen, source, service.area(), vanilla);
+        } else if (!send(screen.getMenu(), source, service, settings, predicts)) {
+            vanilla.run();
+        }
     }
 
-    /**
-     * Whether a sort is due for what a vanilla shift-click just did.
-     *
-     * <p>Asked once per client tick. Answering true clears the count, so a sort armed by
-     * one click cannot fire twice.
-     */
-    static boolean sortDue() {
-        if (sortInTicks == 0) {
-            return false;
+    private static Optional<DepositService> viewOf(AbstractContainerScreen<?> screen, Slot source,
+            LayoutSettings settings) {
+        Minecraft client = Minecraft.getInstance();
+        if (client.player == null || client.gui.screen() != screen
+                || screen instanceof CreativeModeInventoryScreen
+                || source.container != client.player.getInventory() || !source.hasItem()) {
+            return Optional.empty();
         }
-        sortInTicks--;
-        return sortInTicks == 0;
+        return DepositService.forMenu(screen.getMenu(), client.player, settings.sortUnknownMenus())
+                .filter(view -> view.acceptsSource(source));
     }
 
-    /**
-     * Sends the deposit, or lets the click through when the layout has nothing to say.
-     *
-     * <p>Falling through to the vanilla click is deliberate: a container the player has
-     * filled to the brim has no room for this stack, and a shift-click that does nothing
-     * at all would leave them wondering whether the mod is working. The stack going
-     * wherever vanilla puts it is still better than the stack going nowhere.
-     */
-    private static boolean send(AbstractContainerMenu menu, SortableArea area, Slot source) {
-        List<SlotTarget.SlotState> cells = MenuReader.contents(area, menu);
+    private static void followVanilla(AbstractContainerScreen<?> screen, Slot source,
+            SortableArea area, Runnable vanilla) {
+        AbstractContainerMenu menu = screen.getMenu();
+        ItemStack stack = source.getItem().copy();
+        int before = countIn(menu, area, stack);
+        vanilla.run();
+        if (countIn(menu, area, stack) > before) {
+            FOLLOW_UP.schedule(screen, area);
+        }
+    }
+
+    private static int countIn(AbstractContainerMenu menu, SortableArea area, ItemStack stack) {
+        return area.slots().stream().map(owned -> menu.getSlot(owned.menuIndex()).getItem())
+                .filter(held -> ItemStack.isSameItemSameComponents(held, stack))
+                .mapToInt(ItemStack::getCount).sum();
+    }
+
+    static Optional<SortableArea> readyAfterTransfer(Minecraft client,
+            AbstractContainerScreen<?> screen) {
+        if (!FOLLOW_UP.isFor(screen)) {
+            return Optional.empty();
+        }
+        AbstractContainerMenu menu = screen.getMenu();
+        if (client.player == null || client.player.containerMenu != menu
+                || ModConfig.settings().depositMode() != DepositMode.ALWAYS) {
+            closed(screen);
+            return Optional.empty();
+        }
+        boolean dragging = (SDLMouse.SDL_GetMouseState(null, null) & SDLMouse.SDL_BUTTON_LMASK) != 0;
+        return FOLLOW_UP.takeReady(screen, dragging, !menu.getCarried().isEmpty());
+    }
+
+    static void closed(AbstractContainerScreen<?> screen) {
+        FOLLOW_UP.close(screen);
+    }
+
+    private static boolean send(AbstractContainerMenu menu, Slot source, DepositService service,
+            LayoutSettings settings, boolean predicts) {
         ItemStack stack = source.getItem();
-        Optional<List<Integer>> cellsWanted = DepositPlanner.cellsFor(
-                cells, area.grid().shape(), ModConfig.settings(), Stacks.keyOf(stack),
-                stack.getCount(), key -> stack.getMaxStackSize(),
-                Bundles.cellsOf(area, menu, ModConfig.guardBundles()));
-        if (cellsWanted.isEmpty()) {
+        int limit = predicts ? Math.min(stack.getCount(), PredictedDepositPayload.MAX_TARGETS)
+                : stack.getCount();
+        List<Integer> indices = planTargets(menu, service.area(), settings, stack, stack.getCount())
+                .stream().limit(limit).map(slot -> slot.index).toList();
+        if (indices.isEmpty()) {
             return false;
         }
-        List<Integer> menuSlots = cellsWanted.get().stream()
-                .map(area::menuIndexOf)
-                .toList();
-        ClientPlayNetworking.send(new DepositPayload(menu.containerId, source.index, menuSlots));
+        DepositPayload payload = new DepositPayload(menu.containerId, source.index, indices);
+        Optional<DepositService.Move> move = service.plan(payload.request());
+        if (move.isEmpty()) {
+            return false;
+        }
+        if (!predicts) {
+            ClientPlayNetworking.send(payload);
+            return true;
+        }
+        var connection = Minecraft.getInstance().getConnection();
+        if (connection == null) {
+            return false;
+        }
+        var prediction = PredictedDepositPayload.from(payload, menu.getStateId(), move.get(),
+                connection.decoratedHashOpsGenenerator());
+        ClientPlayNetworking.send(prediction);
+        move.get().apply();
         return true;
+    }
+
+    private static List<Slot> planTargets(AbstractContainerMenu menu, SortableArea area,
+            LayoutSettings settings, ItemStack stack, int count) {
+        List<SlotTarget.SlotState> cells = MenuReader.contents(area, menu);
+        Map<StackKey, Integer> limits = new HashMap<>();
+        for (int cell = 0; cell < cells.size(); cell++) {
+            if (cells.get(cell).isOccupied()) {
+                ItemStack held = menu.getSlot(area.menuIndexOf(cell)).getItem();
+                limits.putIfAbsent(cells.get(cell).item(), held.getMaxStackSize());
+            }
+        }
+        StackKey key = Stacks.keyOf(stack);
+        limits.put(key, stack.getMaxStackSize());
+        return DepositPlanner.cellsFor(cells, area.grid().shape(), settings, key, count,
+                        limits::get, Bundles.cellsOf(area, menu, ModConfig.guardBundles()))
+                .orElseGet(List::of).stream().map(area::menuIndexOf).map(menu::getSlot)
+                .filter(slot -> DepositService.roomIn(slot, stack) > 0).toList();
     }
 }

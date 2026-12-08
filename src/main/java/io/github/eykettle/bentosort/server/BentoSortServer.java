@@ -3,51 +3,83 @@ package io.github.eykettle.bentosort.server;
 import io.github.eykettle.bentosort.deposit.DepositPayload;
 import io.github.eykettle.bentosort.deposit.DepositRequest;
 import io.github.eykettle.bentosort.deposit.DepositService;
+import io.github.eykettle.bentosort.deposit.PredictedDepositPayload;
+import java.util.Optional;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.server.level.ServerPlayer;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import net.minecraft.util.HashOps;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 
-/**
- * The server half of managed deposit.
- *
- * <p>It exists for one message: a client naming the slots a stack should go to. The
- * client cannot take that route by itself because a shift-click lets the server choose
- * the destination, so the request arrives here and the server chooses instead — from the
- * client's answer, after checking that the answer describes something this player may do.
- *
- * <p>Loading this class does not load any client class, and the client half does not need
- * this one to be present: a client talking to a server without it takes the other route.
- * That is what lets the mod load on a dedicated server, and why nothing here may reach
- * for rendering or input.
- */
 public final class BentoSortServer implements ModInitializer {
-
-    private static final Logger LOGGER = LoggerFactory.getLogger("bento-sort");
 
     @Override
     public void onInitialize() {
         PayloadTypeRegistry.serverboundPlay().register(DepositPayload.TYPE, DepositPayload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(PredictedDepositPayload.TYPE,
+                PredictedDepositPayload.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(DepositPayload.TYPE,
-                (payload, context) -> context.server().execute(
-                        () -> handle(payload, context.player())));
+                (payload, context) -> handle(payload, context.player()));
+        ServerPlayNetworking.registerGlobalReceiver(PredictedDepositPayload.TYPE,
+                (payload, context) -> handlePrediction(payload, context.player()));
     }
 
-    /**
-     * Carries out one deposit, or drops it.
-     *
-     * <p>The work runs on the server thread, which is why the receiver hops to it first:
-     * the payload arrives on a network thread, and nothing here may touch a menu off the
-     * thread that owns it.
-     */
     private static void handle(DepositPayload payload, ServerPlayer player) {
-        DepositRequest request = payload.request();
-        DepositService.Result result =
-                DepositService.apply(player.containerMenu, request, player);
-        if (result instanceof DepositService.Result.Refused refused) {
-            LOGGER.debug("deposit refused: {}", refused.why());
+        AbstractContainerMenu menu = player.containerMenu;
+        plan(menu, payload.request(), player).ifPresent(move -> {
+            move.apply();
+            menu.broadcastChanges();
+        });
+    }
+
+    private static void handlePrediction(PredictedDepositPayload prediction, ServerPlayer player) {
+        DepositRequest request = prediction.deposit().request();
+        AbstractContainerMenu menu = player.containerMenu;
+        if (menu.containerId != request.containerId() || !menu.stillValid(player)) {
+            return;
         }
+        Optional<DepositService.Move> planned = plan(menu, request, player);
+        if (planned.isEmpty() || !prediction.predictsOnlyRequestedSlots()) {
+            menu.broadcastFullState();
+            return;
+        }
+        DepositService.Move move = planned.get();
+        var hashOps = player.registryAccess().createSerializationContext(HashOps.CRC32C_INSTANCE);
+        if (!prediction.expectedSource().matches(move.sourceBefore(),
+                component -> component.encodeValue(hashOps).getOrThrow().asInt())) {
+            menu.broadcastFullState();
+            return;
+        }
+        applyPrediction(menu, prediction, move);
+    }
+
+    static void applyPrediction(AbstractContainerMenu menu,
+            PredictedDepositPayload prediction, DepositService.Move move) {
+        boolean stale = prediction.stateId() != menu.getStateId();
+        menu.suppressRemoteUpdates();
+        try {
+            move.apply();
+            if (!stale) {
+                // Compare actual contents with what the client sees, not with the state
+                // before its prediction. Even a partial move may need a correction.
+                prediction.changedSlots().forEach(menu::setRemoteSlotUnsafe);
+            }
+        } finally {
+            menu.resumeRemoteUpdates();
+        }
+        if (stale) {
+            menu.broadcastFullState();
+        } else {
+            menu.broadcastChanges();
+        }
+    }
+
+    private static Optional<DepositService.Move> plan(AbstractContainerMenu menu,
+            DepositRequest request, ServerPlayer player) {
+        if (menu.containerId != request.containerId()) {
+            return Optional.empty();
+        }
+        return DepositService.forMenu(menu, player, true).flatMap(view -> view.plan(request));
     }
 }

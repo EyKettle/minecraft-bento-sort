@@ -13,6 +13,7 @@ import io.github.eykettle.bentosort.plan.SortMessages;
 import io.github.eykettle.bentosort.plan.SortRequest;
 import io.github.eykettle.bentosort.plan.SortRun;
 import io.github.eykettle.bentosort.slots.MenuKind;
+import io.github.eykettle.bentosort.slots.MenuSlots;
 import io.github.eykettle.bentosort.slots.OpenedMenu;
 import io.github.eykettle.bentosort.slots.OwnedSlot;
 import io.github.eykettle.bentosort.slots.SortableArea;
@@ -22,7 +23,6 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
-import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -108,9 +108,8 @@ final class ScreenHooks {
                             draw(containerScreen, graphics, panelNotice));
             ScreenKeyboardEvents.afterKeyPress(screen).register(
                     (pressed, event) -> onKeyPressed(client, containerScreen, panelNotice, event));
-            ScreenMouseEvents.allowMouseClick(screen).register(
-                    (clicked, event) -> !Deposits.intercept(containerScreen, event));
             ScreenEvents.remove(screen).register(removed -> {
+                Deposits.closed(containerScreen);
                 notice = null;
                 panelNotice.clear();
                 openGates.forget();
@@ -209,7 +208,7 @@ final class ScreenHooks {
             return;
         }
         AbstractContainerMenu menu = screen.getMenu();
-        OpenedMenu opened = MenuReader.read(menu, client.player);
+        OpenedMenu opened = MenuSlots.read(menu, client.player);
         SortRequest.Aim aim = SortRequest.aim(opened, hoveredMenu,
                 ModConfig.settings().sortUnknownMenus());
         Optional<SortableArea> chosen = SortRequest.areaOf(aim);
@@ -389,25 +388,11 @@ final class ScreenHooks {
         drain(client, screen);
     }
 
-    /**
-     * Sorts the container a vanilla shift-click just put a stack into.
-     *
-     * <p>This is the route a server without the mod gets. The click goes through as the
-     * game would have it, and the sort that follows gathers the stack into its region, so
-     * the player sees the deposit arrive in the wrong cell for a tick and then move. It is
-     * not silent when it cannot act: the sort itself reports what it found, because a
-     * player who turned managed deposit on expects a deposit, not a diagnosis of why one
-     * did not happen.
-     */
     private static void sortAfterDeposit(Minecraft client) {
-        if (!Deposits.sortDue()) {
+        if (run != null || !(client.gui.screen() instanceof AbstractContainerScreen<?> screen)) {
             return;
         }
-        if (!(client.gui.screen() instanceof AbstractContainerScreen<?> screen)) {
-            return;
-        }
-        OpenedMenu opened = MenuReader.read(screen.getMenu(), client.player);
-        SortRequest.areaOf(SortRequest.aim(opened, -1, ModConfig.settings().sortUnknownMenus()))
+        Deposits.readyAfterTransfer(client, screen)
                 .ifPresent(sortable -> start(client, screen, SortRequest.afterTransfer(sortable),
                         sortable));
     }
@@ -434,7 +419,7 @@ final class ScreenHooks {
             openGates.forget();
             return;
         }
-        OpenedMenu opened = MenuReader.read(screen.getMenu(), client.player);
+        OpenedMenu opened = MenuSlots.read(screen.getMenu(), client.player);
         if (opened.kind() == MenuKind.OWN_INVENTORY) {
             openGates.forget();
             return;

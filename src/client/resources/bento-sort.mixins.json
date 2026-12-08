@@ -1,0 +1,8 @@
+{
+  "required": true,
+  "minVersion": "0.8.7",
+  "package": "io.github.eykettle.bentosort.client.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": ["ContainerScreenMixin"],
+  "injectors": {"defaultRequire": 1}
+}

@@ -63,7 +63,7 @@ class FamilyResolverChainTest {
     void resolverOrderIsVisible() {
         FamilyResolverChain chain = FamilyResolverChain.defaultOrder(IRON_TAGS, PREFIXES, List.of());
 
-        assertEquals(List.of("tag", "table", "name"), chain.resolverKinds());
+        assertEquals(List.of("tag", "table", "built-in", "name"), chain.resolverKinds());
     }
 
     @Test

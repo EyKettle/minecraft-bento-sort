@@ -43,7 +43,7 @@ public record LayoutSettings(
         groupTagPrefixes = List.copyOf(groupTagPrefixes);
     }
 
-    /** Settings that name every item's family by its registry name and nothing else. */
+    /** Default settings before the game supplies tags or category pages. */
     public static LayoutSettings defaults() {
         return new LayoutSettings(
                 FamilyResolverChain.defaultOrder(item -> Set.of(), List.of(), List.of()),

@@ -25,16 +25,7 @@ public final class FamilyResolverChain {
         this.resolvers = List.copyOf(resolvers);
     }
 
-    /**
-     * The order a fresh install uses: tags first, then the hand-written table,
-     * then the name alone. The name resolver always answers, so the chain always
-     * resolves.
-     *
-     * <p>Tag prefixes are optional. A player who configures none has turned tag
-     * resolution off, and the chain then starts at the table: reporting that as a
-     * configuration error would make the default configuration unusable for
-     * anyone who never wrote a prefix down.
-     */
+    /** Starts with configured tags and table entries before the name fallback. */
     public static FamilyResolverChain defaultOrder(
             TagIndex tags, List<String> tagPrefixes, List<FamilyMembership> table) {
         List<FamilyResolver> resolvers = new ArrayList<>(3);
@@ -42,8 +33,16 @@ public final class FamilyResolverChain {
             resolvers.add(new TagFamilyResolver(tags, tagPrefixes));
         }
         resolvers.add(FamilyResolver.table(table, tags));
-        resolvers.add(FamilyResolver.byName());
-        return new FamilyResolverChain(resolvers);
+        return withNameFallback(resolvers, tags);
+    }
+
+    /** Adds built-in families ahead of the registry-name guess, after explicit rules. */
+    public static FamilyResolverChain withNameFallback(List<FamilyResolver> configured,
+            TagIndex tags) {
+        List<FamilyResolver> chain = new ArrayList<>(configured);
+        chain.add(FamilyResolver.builtIns(tags));
+        chain.add(FamilyResolver.byName());
+        return new FamilyResolverChain(chain);
     }
 
     public Optional<FamilyId> resolve(ItemId item) {

@@ -211,7 +211,7 @@ class LayoutConfigTest {
 
         assertEquals(RegionWidthPolicy.EVEN, settings.widthPolicy());
         assertEquals(List.of("c:"), settings.groupTagPrefixes());
-        assertEquals(List.of("tag", "name"), settings.families().resolverKinds());
+        assertEquals(List.of("tag", "built-in", "name"), settings.families().resolverKinds());
     }
 
     @Test

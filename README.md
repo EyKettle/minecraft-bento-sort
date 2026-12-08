@@ -14,10 +14,10 @@ at one region each, the whole container steps down one level at
 a time: items of one family share a region, then items on one of the game's
 category pages share one. Order is never shuffled to make room.
 
-A family is named by a tag, by a hand-written table, or by the item's own name,
-in that order; which of the three answers first is yours to set. A category page
-is whatever page of the creative inventory the game puts the item on, so grass
-blocks and dirt fold together without anyone writing it down.
+Configured tags and family tables take priority. With name-based grouping on,
+built-in families such as maps, banners and workstations are checked before the
+item's name. At the tightest setting, creative inventory categories can group
+items such as grass blocks and dirt.
 
 Screens this mod does not recognise are sorted too, since a mod's machine is
 usually a container. A crafting table, a furnace, an anvil and the rest of the

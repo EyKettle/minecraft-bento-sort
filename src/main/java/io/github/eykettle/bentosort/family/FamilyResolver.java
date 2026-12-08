@@ -18,6 +18,15 @@ public interface FamilyResolver {
 
     /** The first matching member owns the item, using its current tags. */
     static FamilyResolver table(List<FamilyMembership> entries, TagIndex tags) {
+        return matchingTable(entries, tags, "table");
+    }
+
+    static FamilyResolver builtIns(TagIndex tags) {
+        return matchingTable(BuiltInFamilies.MEMBERS, tags, "built-in");
+    }
+
+    private static FamilyResolver matchingTable(List<FamilyMembership> entries, TagIndex tags,
+            String kind) {
         List<FamilyMembership> snapshot = List.copyOf(entries);
         boolean needsTags = snapshot.stream().anyMatch(entry -> entry.member().isTag());
         return new FamilyResolver() {
@@ -32,7 +41,7 @@ public interface FamilyResolver {
 
             @Override
             public String kind() {
-                return "table";
+                return kind;
             }
         };
     }

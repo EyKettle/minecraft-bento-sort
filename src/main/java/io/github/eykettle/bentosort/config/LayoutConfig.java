@@ -24,7 +24,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -89,7 +88,7 @@ public record LayoutConfig(
         families = List.copyOf(families);
     }
 
-    /** The configuration a fresh install reads: names by registry name, greedy width. */
+    /** The configuration a fresh install reads. */
     public static LayoutConfig defaults() {
         return new LayoutConfig(
                 RegionWidthPolicy.GREEDY, ClickPace.INSTANT, CompactMode.AUTO, false,
@@ -407,14 +406,11 @@ public record LayoutConfig(
         if (resolveByTable) {
             chain.add(familyTable(tags));
         }
-        if (resolveByName) {
-            chain.add(FamilyResolver.byName());
-        }
-        if (chain.isEmpty()) {
-            chain.add(FamilyResolver.byName());
-        }
+        FamilyResolverChain families = resolveByName || chain.isEmpty()
+                ? FamilyResolverChain.withNameFallback(chain, tags)
+                : new FamilyResolverChain(chain);
         return new LayoutSettings(
-                new FamilyResolverChain(chain),
+                families,
                 order(),
                 tags,
                 compressedTagPrefixes(),

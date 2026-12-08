@@ -31,9 +31,8 @@ public final class Placement {
     /**
      * Places groups into the layout's regions in order.
      *
-     * <p>Placement never fails: a group that runs past the last region is recorded
-     * as unplaced and the remaining groups follow it into the same record. A caller
-     * that must place everything reads {@link #fits()} and compresses until it does.
+     * <p>Groups can leave space before their run to reduce splits across columns.
+     * If no complete placement fits, the dense walk reports what would spill.
      */
     public static Placement place(RegionLayout layout, List<StackGroup> groups) {
         List<RegionContent> contents = new ArrayList<>(layout.regionCount());
@@ -42,10 +41,15 @@ public final class Placement {
         }
 
         List<String> unplaced = new ArrayList<>();
+        List<List<CellFill>> fills = groups.stream().map(Placement::flatten).toList();
+        int[] starts = ColumnPlacement.starts(layout, fills).orElse(null);
         int cursor = 0;
         int needed = 0;
-        for (StackGroup group : groups) {
-            List<CellFill> pending = flatten(group);
+        for (int index = 0; index < groups.size(); index++) {
+            if (starts != null) {
+                cursor = starts[index];
+            }
+            List<CellFill> pending = fills.get(index);
             int next = 0;
             boolean spilled = false;
             while (next < pending.size()) {
@@ -64,7 +68,7 @@ public final class Placement {
                 needed++;
             }
             if (spilled) {
-                unplaced.add(group.key());
+                unplaced.add(groups.get(index).key());
             }
         }
         return new Placement(layout, contents, unplaced, needed);

@@ -8,11 +8,11 @@ pointer. Bento Sort works on the client alone.
 
 ## Categories
 
-A container is cut into three-cell regions, filled column by column, so items
-of one family land on a square. When a container cannot hold every item type
-at one region each, the whole container steps down one level at
-a time: items of one family share a region, then items on one of the game's
-category pages share one. Order is never shuffled to make room.
+A container is cut into three-cell regions, filled column by column. The layout
+can leave a gap to keep a group together in one column. When a container cannot
+hold every item type at one region each, the whole container compresses one
+level at a time: items of one family share a region, then items on one of the
+game's category pages share one. Order is never shuffled to make room.
 
 Configured tags and family tables take priority. With name-based grouping on,
 built-in families such as maps, banners and workstations are checked before the

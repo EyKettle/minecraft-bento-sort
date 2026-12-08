@@ -2,100 +2,108 @@ package io.github.eykettle.bentosort.deposit;
 
 import io.github.eykettle.bentosort.family.StackKey;
 import io.github.eykettle.bentosort.layout.ContainerShape;
+import io.github.eykettle.bentosort.layout.Region;
 import io.github.eykettle.bentosort.plan.ContainerContents;
 import io.github.eykettle.bentosort.plan.FrozenCells;
-import io.github.eykettle.bentosort.plan.ItemStackSpec;
-import io.github.eykettle.bentosort.plan.LayoutPlanner;
 import io.github.eykettle.bentosort.plan.LayoutSettings;
-import io.github.eykettle.bentosort.plan.Placement;
-import io.github.eykettle.bentosort.plan.SlotTarget;
+import io.github.eykettle.bentosort.plan.SlotTarget.SlotState;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
-import java.util.function.ToIntFunction;
 
-/**
- * The cells one deposit should fill, worked out before the click leaves the client.
- *
- * <p>A deposit is planned by laying the container out as if the stack were already in
- * it, and then reading back the cells that layout gives that stack. Planning it that
- * way rather than by looking for the first empty cell means a deposit lands where the
- * player's next sort would put it, so depositing and sorting agree instead of moving
- * the same stack twice.
- *
- * <p>Only cells the stack can actually enter are offered: a cell holding another item
- * is skipped, and so is one holding the same stack when it is already full. What is
- * left is the order to try, and the count that does not fit anywhere stays where the
- * player left it.
- */
+/** Finds room in occupied and free regions without moving any of their contents. */
 public final class DepositPlanner {
 
     private DepositPlanner() {
     }
 
-    /**
-     * The cells to try, in order, or empty when the stack has nowhere to go.
-     *
-     * @param cells   the container's contents, one entry per cell
-     * @param shape   the container's shape
-     * @param settings the player's layout settings
-     * @param stack   the stack being deposited
-     * @param count   how many of it there are
-     * @param maxStackSizeOf how many of a stack fit in one cell
-     * @param frozen  the cells the deposit may not touch
-     */
-    public static Optional<List<Integer>> cellsFor(List<SlotTarget.SlotState> cells,
-            ContainerShape shape, LayoutSettings settings, StackKey stack, int count,
-            ToIntFunction<StackKey> maxStackSizeOf, FrozenCells frozen) {
+    /** Current contents and the room each actual slot has for the incoming stack. */
+    public record Storage(ContainerShape shape, LayoutSettings settings, FrozenCells frozen,
+            List<SlotState> cells, Map<StackKey, Integer> stackLimits, List<Integer> room) {
+
+        public Storage {
+            cells = List.copyOf(cells);
+            stackLimits = Map.copyOf(stackLimits);
+            room = List.copyOf(room);
+            if (cells.size() != shape.cellCount() || cells.size() != room.size()) {
+                throw new IllegalArgumentException("contents and capacity must cover the same grid");
+            }
+        }
+    }
+
+    public record Deposit(List<Integer> cells, int count) {
+
+        public Deposit {
+            cells = List.copyOf(cells);
+        }
+    }
+
+    public static Optional<Deposit> plan(Storage storage, StackKey incoming, int count) {
         if (count < 1) {
             return Optional.empty();
         }
-        List<SlotTarget.SlotState> future = new ArrayList<>(cells);
-        future.add(new SlotTarget.SlotState(stack, count));
-        List<ItemStackSpec> withTheStack = ContainerContents.of(future, frozen, maxStackSizeOf);
-
-        LayoutPlanner planner = settings.plannerFor(shape).withFrozen(frozen);
-        LayoutPlanner.Result planned = planner.arrange(withTheStack);
-        if (!planned.placement().fits()) {
+        var planner = storage.settings().plannerFor(storage.shape()).withFrozen(storage.frozen());
+        var contents = ContainerContents.of(storage.cells(), storage.frozen(), storage.stackLimits()::get);
+        // An arrival cannot promote the container to a tighter grouping.
+        var level = planner.fittingLevel(contents).orElse(planner.compact().startingLevel());
+        Optional<String> group = planner.groupKeyOf(incoming, level);
+        if (group.isEmpty()) {
             return Optional.empty();
         }
-        List<Integer> room = roomFor(SlotTarget.from(planned.placement(), cells, frozen), cells,
-                stack, maxStackSizeOf, frozen);
-        return room.isEmpty() ? Optional.empty() : Optional.of(List.copyOf(room));
-    }
-
-    /**
-     * The cells the planned layout gives this stack that can still take some of it.
-     *
-     * <p>An empty cell can take a whole stack. A cell already holding this stack can
-     * take the difference between what is there and what fits. Anything else is not
-     * this stack's to fill.
-     *
-     * <p>A frozen cell is skipped before any of that is asked. Its target reads back
-     * as what it holds now, so a frozen cell holding the same item as the deposit
-     * would otherwise look like a cell the layout gave this stack — and a deposit
-     * that filled it would be the move the guard exists to prevent.
-     */
-    private static List<Integer> roomFor(SlotTarget target, List<SlotTarget.SlotState> cells,
-            StackKey stack, ToIntFunction<StackKey> maxStackSizeOf, FrozenCells frozen) {
-        List<Integer> room = new ArrayList<>();
-        int capacity = maxStackSizeOf.applyAsInt(stack);
-        for (int cell = 0; cell < cells.size(); cell++) {
-            if (frozen.contains(cell)) {
-                continue;
-            }
-            SlotTarget.SlotState wanted = target.at(cell);
-            if (!wanted.isOccupied() || !wanted.item().equals(stack)) {
-                continue;
-            }
-            SlotTarget.SlotState held = cells.get(cell);
-            if (held.isOccupied() && !held.item().equals(stack)) {
-                continue;
-            }
-            if (held.count() < capacity) {
-                room.add(cell);
+        Map<StackKey, Optional<String>> groups = new HashMap<>();
+        groups.put(incoming, group);
+        List<Integer> refills = new ArrayList<>();
+        List<Integer> sameGroupRoom = new ArrayList<>();
+        List<Integer> claimedColumns = new ArrayList<>();
+        List<Region> vacant = new ArrayList<>();
+        for (Region region : storage.settings().layoutOf(storage.shape()).regions()) {
+            List<StackKey> held = region.cellIndices().stream().map(storage.cells()::get)
+                    .filter(SlotState::isOccupied).map(SlotState::item).toList();
+            if (held.isEmpty()) {
+                vacant.add(region);
+            } else if (held.stream().allMatch(key -> group.equals(groups.computeIfAbsent(key,
+                    stack -> planner.groupKeyOf(stack, level))))) {
+                claimedColumns.add(region.column());
+                for (int cell : region.cellIndices()) {
+                    SlotState state = storage.cells().get(cell);
+                    if (incoming.equals(state.item())) {
+                        refills.add(cell);
+                    } else if (!state.isOccupied()) {
+                        sameGroupRoom.add(cell);
+                    }
+                }
             }
         }
-        return room;
+        if (!claimedColumns.isEmpty()) {
+            vacant.sort(Comparator.comparingInt((Region region) -> claimedColumns.stream()
+                    .mapToInt(column -> Math.abs(column - region.column())).min().orElseThrow())
+                    .thenComparingInt(Region::ordinal));
+        }
+        List<Integer> candidates = new ArrayList<>(refills);
+        candidates.addAll(sameGroupRoom);
+        for (Region region : vacant) {
+            candidates.addAll(region.cellIndices());
+        }
+        return takeRoom(storage, candidates, count);
+    }
+
+    private static Optional<Deposit> takeRoom(Storage storage, List<Integer> candidates, int count) {
+        List<Integer> targets = new ArrayList<>();
+        int remaining = count;
+        for (int cell : candidates) {
+            int room = storage.room().get(cell);
+            if (room > 0 && !storage.frozen().contains(cell)) {
+                targets.add(cell);
+                remaining -= Math.min(remaining, room);
+                if (remaining == 0) {
+                    break;
+                }
+            }
+        }
+        return targets.isEmpty() ? Optional.empty()
+                : Optional.of(new Deposit(targets, count - remaining));
     }
 }

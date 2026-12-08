@@ -11,8 +11,11 @@ storage land. Transfers back to the player keep their original behavior.
 | Performance | Direct placement with a supporting server; otherwise unchanged | Direct placement without needing server support |
 | Always | Direct placement with a supporting server; otherwise sort once after the transfer gesture ends and the cursor is empty | Direct placement without needing server support |
 
-Direct placement uses the player's layout without moving items already in other
-regions. When it has no suitable destination, the original transfer runs.
+Direct placement reads the current regions. It refills matching stacks, then
+uses free cells in regions holding the same group. Only after that can it claim
+an empty region. It does not rearrange existing items or compact groups just
+because a stack is arriving. Without a suitable destination, the original
+transfer runs.
 
 ## Transfer boundaries
 
@@ -35,6 +38,7 @@ ownership, and the slots that can accept the stack. A partial move leaves the
 remainder at its source.
 
 Peers that support prediction let each transfer see the slots updated by the
-previous one without a round trip. The server checks that the source still
-matches and reconciles differences against its actual slots. Older peers keep
-their original deposit channel without prediction.
+previous one without a round trip. A server with region verification checks the
+source and the full contents of each destination region, including empty cells.
+It refuses a stale region and syncs the menu without applying the move. Older
+peers use their existing channels without region verification.

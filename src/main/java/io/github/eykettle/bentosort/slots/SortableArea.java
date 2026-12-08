@@ -68,6 +68,27 @@ public final class SortableArea {
         return SlotGrid.of(placed).map(grid -> new SortableArea(grid, sortable));
     }
 
+    /** Returns a destination only when the screen identifies one external storage grid. */
+    public static Optional<SortableArea> externalStorage(OpenedMenu menu, boolean allowUnknown) {
+        if (menu.kind() != MenuKind.STORAGE && (menu.kind() != MenuKind.UNKNOWN || !allowUnknown)) {
+            return Optional.empty();
+        }
+        int player = menu.playerContainer();
+        if (player < 0) {
+            return Optional.empty();
+        }
+        int[] owners = menu.slots().stream().filter(OwnedSlot::takesAnyItem)
+                .mapToInt(OwnedSlot::containerId).filter(owner -> owner != player)
+                .distinct().limit(2).toArray();
+        if (owners.length != 1) {
+            return Optional.empty();
+        }
+        return of(menu.slots(), owners[0], player)
+                // Two menu slots backed by the same cell do not provide two destinations.
+                .filter(area -> area.slots.stream().mapToInt(OwnedSlot::cell).distinct().count()
+                        == area.slots.size());
+    }
+
     /**
      * Which container a player means when they ask to sort the screen they are looking at.
      *

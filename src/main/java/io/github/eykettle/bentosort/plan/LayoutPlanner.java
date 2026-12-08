@@ -129,15 +129,31 @@ public final class LayoutPlanner {
      * a level each time the previous one left groups without room.
      */
     public Result arrange(List<ItemStackSpec> contents) {
-        RegionLayout layout = layout();
+        return arrange(layout(), contents);
+    }
+
+    /** The first level that can hold these contents, without computing cell destinations. */
+    public Optional<CompressionLevel> fittingLevel(List<ItemStackSpec> contents) {
+        if (contents.stream().anyMatch(item -> families.resolve(item.item()).isEmpty())) {
+            return Optional.empty();
+        }
+        return Optional.ofNullable(groupToFit(layout(), contents).level());
+    }
+
+    private Result arrange(RegionLayout layout, List<ItemStackSpec> contents) {
+        Grouping grouping = groupToFit(layout, contents);
+        return new Result(grouping.level(), Placement.place(layout, grouping.groups()));
+    }
+
+    private Grouping groupToFit(RegionLayout layout, List<ItemStackSpec> contents) {
         CompressionLevel level = compact.startingLevel();
         while (true) {
-            Placement attempt = Placement.place(layout, group(contents, level));
-            if (attempt.fits()) {
-                return new Result(level, attempt);
+            List<StackGroup> groups = group(contents, level);
+            if (Placement.fitsIn(layout, groups)) {
+                return new Grouping(level, groups);
             }
             if (level.isLast()) {
-                return new Result(null, attempt);
+                return new Grouping(null, groups);
             }
             level = level.next();
         }
@@ -172,17 +188,9 @@ public final class LayoutPlanner {
             return Optional.empty();
         }
         RegionLayout strip = RegionLayout.of(new ContainerShape(cellCount, 1));
-        CompressionLevel level = compact.startingLevel();
-        while (true) {
-            Placement attempt = Placement.place(strip, group(contents, level));
-            if (attempt.fits()) {
-                return Optional.of(SlotTarget.from(attempt));
-            }
-            if (level.isLast()) {
-                return Optional.empty();
-            }
-            level = level.next();
-        }
+        Result result = arrange(strip, contents);
+        return result.overflowed() ? Optional.empty()
+                : Optional.of(SlotTarget.from(result.placement()));
     }
 
     /**
@@ -231,6 +239,10 @@ public final class LayoutPlanner {
      * a tag says what a player organised the item into, a page says what the game calls
      * it, and a family is only the name it happens to start with.
      */
+    public Optional<String> groupKeyOf(StackKey stack, CompressionLevel level) {
+        return families.resolve(stack.item()).map(family -> groupKeyAt(stack, family, level));
+    }
+
     private String groupKeyAt(StackKey stack, FamilyId family, CompressionLevel level) {
         return switch (level) {
             case SEPARATE -> stack.toString();
@@ -256,6 +268,8 @@ public final class LayoutPlanner {
         }
         return Optional.empty();
     }
+
+    private record Grouping(CompressionLevel level, List<StackGroup> groups) {}
 
     private record Resolved(ItemStackSpec item, FamilyId family, String group) {}
 }

@@ -1,14 +1,15 @@
 package io.github.eykettle.bentosort.deposit;
 
-import io.github.eykettle.bentosort.plan.SortRequest;
-import io.github.eykettle.bentosort.slots.MenuKind;
+import io.github.eykettle.bentosort.layout.Region;
+import io.github.eykettle.bentosort.layout.RegionLayout;
+import io.github.eykettle.bentosort.layout.RegionWidthPolicy;
 import io.github.eykettle.bentosort.slots.MenuSlots;
-import io.github.eykettle.bentosort.slots.OpenedMenu;
 import io.github.eykettle.bentosort.slots.OwnedSlot;
 import io.github.eykettle.bentosort.slots.SortableArea;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.Slot;
@@ -33,19 +34,30 @@ public final class DepositService {
                 || !menu.stillValid(player)) {
             return Optional.empty();
         }
-        OpenedMenu opened = MenuSlots.read(menu, player);
-        if (opened.kind() == MenuKind.OWN_INVENTORY) {
-            return Optional.empty();
-        }
-        return SortRequest.areaOf(SortRequest.aim(opened, -1, allowUnknown))
-                // A menu may draw the same cell twice. It is still only one destination.
-                .filter(area -> area.slots().stream().map(OwnedSlot::cell).distinct().count()
-                        == area.grid().shape().cellCount())
+        return SortableArea.externalStorage(MenuSlots.read(menu, player), allowUnknown)
                 .map(area -> new DepositService(menu, player, area));
     }
 
     public SortableArea area() {
         return area;
+    }
+
+    /** The physical slots in each affected strip, including empty and guarded neighbors. */
+    public List<Slot> regionSlots(DepositRequest request, RegionWidthPolicy width) {
+        return regionSlots(menu, area, request, width);
+    }
+
+    static List<Slot> regionSlots(AbstractContainerMenu menu, SortableArea area,
+            DepositRequest request, RegionWidthPolicy width) {
+        Set<Integer> targets = Set.copyOf(request.toSlots());
+        List<Slot> result = new ArrayList<>();
+        for (Region region : RegionLayout.of(area.grid().shape(), width).regions()) {
+            List<Integer> indices = region.cellIndices().stream().map(area::menuIndexOf).toList();
+            if (indices.stream().anyMatch(targets::contains)) {
+                indices.stream().map(menu::getSlot).forEach(result::add);
+            }
+        }
+        return List.copyOf(result);
     }
 
     public boolean acceptsSource(Slot source) {
@@ -104,11 +116,14 @@ public final class DepositService {
     }
 
     /** Space a real click could fill without replacing another item. */
-    public static int roomIn(Slot target, ItemStack stack) {
+    static int roomIn(Slot target, ItemStack stack) {
+        return roomIn(target, stack, target.getItem());
+    }
+
+    public static int roomIn(Slot target, ItemStack stack, ItemStack held) {
         if (!target.isActive() || target.isFake() || !target.mayPlace(stack)) {
             return 0;
         }
-        ItemStack held = target.getItem();
         if (!held.isEmpty() && !ItemStack.isSameItemSameComponents(held, stack)) {
             return 0;
         }

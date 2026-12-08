@@ -22,7 +22,7 @@ public record PredictedDepositPayload(DepositPayload deposit, int stateId,
 
     public static final StreamCodec<RegistryFriendlyByteBuf, PredictedDepositPayload> CODEC =
             StreamCodec.composite(
-                    DepositPayload.CODEC, PredictedDepositPayload::deposit,
+                    DepositPayload.limitedTo(MAX_TARGETS), PredictedDepositPayload::deposit,
                     ByteBufCodecs.VAR_INT, PredictedDepositPayload::stateId,
                     HashedStack.STREAM_CODEC, PredictedDepositPayload::expectedSource,
                     ByteBufCodecs.map(HashMap::new, ByteBufCodecs.VAR_INT,

@@ -125,6 +125,48 @@ class SortableAreaTest {
     }
 
     @Test
+    void depositsNeverFallBackToThePlayersGrid() {
+        List<OwnedSlot> inventory = chestAndPlayer().stream()
+                .filter(slot -> slot.containerId() == PLAYER).toList();
+        OpenedMenu opened = new OpenedMenu(MenuKind.UNKNOWN, inventory, PLAYER);
+
+        assertTrue(SortableArea.externalStorage(opened, true).isEmpty());
+        assertTrue(SortableArea.of(inventory, PLAYER, PLAYER).isPresent());
+    }
+
+    @Test
+    void aRecognizedStorageGridIsTheOnlyDestination() {
+        OpenedMenu chest = new OpenedMenu(MenuKind.STORAGE, chestAndPlayer(), PLAYER);
+        SortableArea area = SortableArea.externalStorage(chest, false).orElseThrow();
+
+        assertEquals(27, area.slots().size());
+        assertTrue(area.slots().stream().allMatch(slot -> slot.containerId() == CHEST));
+    }
+
+    @Test
+    void anUnknownGridStillNeedsThePlayersPermission() {
+        OpenedMenu unknown = new OpenedMenu(MenuKind.UNKNOWN, chestAndPlayer(), PLAYER);
+
+        assertTrue(SortableArea.externalStorage(unknown, false).isEmpty());
+        assertTrue(SortableArea.externalStorage(unknown, true).isPresent());
+    }
+
+    @Test
+    void anAmbiguousOrAliasedStorageGridIsNotADepositDestination() {
+        List<OwnedSlot> ambiguous = chestAndPlayer();
+        ambiguous.add(new OwnedSlot(100, 300, 300, 3, 0, true));
+        List<OwnedSlot> aliased = chestAndPlayer();
+        OwnedSlot previous = aliased.get(1);
+        aliased.set(1, new OwnedSlot(previous.menuIndex(), previous.x(), previous.y(), CHEST, 0,
+                true));
+
+        assertTrue(SortableArea.externalStorage(new OpenedMenu(MenuKind.UNKNOWN, ambiguous, PLAYER),
+                true).isEmpty());
+        assertTrue(SortableArea.externalStorage(new OpenedMenu(MenuKind.STORAGE, aliased, PLAYER),
+                true).isEmpty());
+    }
+
+    @Test
     void pointingAtTheInventoryScreenMeansTheInventoryBehindItsCraftingGrid() {
         List<OwnedSlot> all = new ArrayList<>(chestAndPlayer());
         all.add(new OwnedSlot(100, 98, 18, 3, 0, true));

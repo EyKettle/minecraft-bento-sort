@@ -7,13 +7,10 @@ import io.github.eykettle.bentosort.deposit.DepositPlanner;
 import io.github.eykettle.bentosort.deposit.DepositRoute;
 import io.github.eykettle.bentosort.deposit.DepositService;
 import io.github.eykettle.bentosort.deposit.PredictedDepositPayload;
-import io.github.eykettle.bentosort.family.StackKey;
+import io.github.eykettle.bentosort.deposit.RegionDepositPayload;
 import io.github.eykettle.bentosort.plan.LayoutSettings;
-import io.github.eykettle.bentosort.plan.SlotTarget;
 import io.github.eykettle.bentosort.slots.SortableArea;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
@@ -35,9 +32,12 @@ public final class Deposits {
 
     public static void quickMove(AbstractContainerScreen<?> screen, Slot source, Runnable vanilla) {
         LayoutSettings settings = ModConfig.settings();
-        boolean predicts = ClientPlayNetworking.canSend(PredictedDepositPayload.TYPE);
-        DepositRoute route = DepositRoute.choose(settings.depositMode(),
-                predicts || ClientPlayNetworking.canSend(DepositPayload.TYPE));
+        if (settings.depositMode() == DepositMode.OFF) {
+            vanilla.run();
+            return;
+        }
+        Channel channel = Channel.available();
+        DepositRoute route = DepositRoute.choose(settings.depositMode(), channel != Channel.NONE);
         if (route == DepositRoute.VANILLA) {
             vanilla.run();
             return;
@@ -50,7 +50,7 @@ public final class Deposits {
         DepositService service = view.get();
         if (route == DepositRoute.CLIENT) {
             followVanilla(screen, source, service.area(), vanilla);
-        } else if (!send(screen.getMenu(), source, service, settings, predicts)) {
+        } else if (!send(screen.getMenu(), source, service, settings, channel)) {
             vanilla.run();
         }
     }
@@ -64,9 +64,10 @@ public final class Deposits {
             return Optional.empty();
         }
         return viewOf(screen, source, settings).flatMap(view -> {
-            List<Slot> targets = planTargets(screen.getMenu(), view.area(), settings, stack, count);
-            int room = targets.stream().mapToInt(slot -> DepositService.roomIn(slot, stack)).sum();
-            return room >= count ? Optional.of(targets) : Optional.empty();
+            var snapshot = DepositSnapshot.read(screen.getMenu(), view.area(), settings, stack,
+                    ModConfig.guardBundles());
+            return snapshot.plan(count).filter(deposit -> deposit.count() == count)
+                    .map(snapshot::targets);
         });
     }
 
@@ -119,21 +120,23 @@ public final class Deposits {
     }
 
     private static boolean send(AbstractContainerMenu menu, Slot source, DepositService service,
-            LayoutSettings settings, boolean predicts) {
-        ItemStack stack = source.getItem();
-        int limit = predicts ? Math.min(stack.getCount(), PredictedDepositPayload.MAX_TARGETS)
-                : stack.getCount();
-        List<Integer> indices = planTargets(menu, service.area(), settings, stack, stack.getCount())
-                .stream().limit(limit).map(slot -> slot.index).toList();
-        if (indices.isEmpty()) {
+            LayoutSettings settings, Channel channel) {
+        ItemStack stack = source.getItem().copy();
+        var snapshot = DepositSnapshot.read(menu, service.area(), settings, stack,
+                ModConfig.guardBundles());
+        Optional<DepositPlanner.Deposit> targets = snapshot.plan(stack.getCount());
+        if (targets.isEmpty()) {
             return false;
         }
+        int limit = channel == Channel.LEGACY ? stack.getCount() : PredictedDepositPayload.MAX_TARGETS;
+        List<Integer> indices = snapshot.targets(targets.get()).stream().limit(limit)
+                .map(slot -> slot.index).toList();
         DepositPayload payload = new DepositPayload(menu.containerId, source.index, indices);
         Optional<DepositService.Move> move = service.plan(payload.request());
         if (move.isEmpty()) {
             return false;
         }
-        if (!predicts) {
+        if (channel == Channel.LEGACY) {
             ClientPlayNetworking.send(payload);
             return true;
         }
@@ -141,28 +144,31 @@ public final class Deposits {
         if (connection == null) {
             return false;
         }
-        var prediction = PredictedDepositPayload.from(payload, menu.getStateId(), move.get(),
-                connection.decoratedHashOpsGenenerator());
-        ClientPlayNetworking.send(prediction);
+        var hash = connection.decoratedHashOpsGenenerator();
+        var prediction = PredictedDepositPayload.from(payload, menu.getStateId(), move.get(), hash);
+        if (channel == Channel.REGION) {
+            var width = settings.widthPolicy();
+            var neighbors = service.regionSlots(payload.request(), width);
+            ClientPlayNetworking.send(new RegionDepositPayload(prediction, width,
+                    snapshot.hashesAt(neighbors, hash)));
+        } else {
+            ClientPlayNetworking.send(prediction);
+        }
         move.get().apply();
         return true;
     }
 
-    private static List<Slot> planTargets(AbstractContainerMenu menu, SortableArea area,
-            LayoutSettings settings, ItemStack stack, int count) {
-        List<SlotTarget.SlotState> cells = MenuReader.contents(area, menu);
-        Map<StackKey, Integer> limits = new HashMap<>();
-        for (int cell = 0; cell < cells.size(); cell++) {
-            if (cells.get(cell).isOccupied()) {
-                ItemStack held = menu.getSlot(area.menuIndexOf(cell)).getItem();
-                limits.putIfAbsent(cells.get(cell).item(), held.getMaxStackSize());
+    private enum Channel {
+        REGION, PREDICTED, LEGACY, NONE;
+
+        private static Channel available() {
+            if (ClientPlayNetworking.canSend(RegionDepositPayload.TYPE)) {
+                return REGION;
             }
+            if (ClientPlayNetworking.canSend(PredictedDepositPayload.TYPE)) {
+                return PREDICTED;
+            }
+            return ClientPlayNetworking.canSend(DepositPayload.TYPE) ? LEGACY : NONE;
         }
-        StackKey key = Stacks.keyOf(stack);
-        limits.put(key, stack.getMaxStackSize());
-        return DepositPlanner.cellsFor(cells, area.grid().shape(), settings, key, count,
-                        limits::get, Bundles.cellsOf(area, menu, ModConfig.guardBundles()))
-                .orElseGet(List::of).stream().map(area::menuIndexOf).map(menu::getSlot)
-                .filter(slot -> DepositService.roomIn(slot, stack) > 0).toList();
     }
 }

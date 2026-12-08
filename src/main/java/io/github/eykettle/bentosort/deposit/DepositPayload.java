@@ -13,15 +13,22 @@ public record DepositPayload(DepositRequest request) implements CustomPacketPayl
     public static final Type<DepositPayload> TYPE =
             new Type<>(Identifier.fromNamespaceAndPath("bento-sort", "deposit"));
 
-    private static final StreamCodec<RegistryFriendlyByteBuf, DepositRequest> REQUEST_CODEC =
-            StreamCodec.composite(
-                    ByteBufCodecs.VAR_INT, DepositRequest::containerId,
-                    ByteBufCodecs.VAR_INT, DepositRequest::fromSlot,
-                    ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list()), DepositRequest::toSlots,
-                    DepositRequest::new);
-
     public static final StreamCodec<RegistryFriendlyByteBuf, DepositPayload> CODEC =
-            REQUEST_CODEC.map(DepositPayload::new, DepositPayload::request);
+            codecWithTargets(ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list()));
+
+    static StreamCodec<RegistryFriendlyByteBuf, DepositPayload> limitedTo(int targets) {
+        return codecWithTargets(ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list(targets)));
+    }
+
+    private static StreamCodec<RegistryFriendlyByteBuf, DepositPayload> codecWithTargets(
+            StreamCodec<? super RegistryFriendlyByteBuf, List<Integer>> targets) {
+        StreamCodec<RegistryFriendlyByteBuf, DepositRequest> request = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, DepositRequest::containerId,
+                ByteBufCodecs.VAR_INT, DepositRequest::fromSlot,
+                targets, DepositRequest::toSlots,
+                DepositRequest::new);
+        return request.map(DepositPayload::new, DepositPayload::request);
+    }
 
     public DepositPayload(int containerId, int fromSlot, List<Integer> toSlots) {
         this(new DepositRequest(containerId, fromSlot, toSlots));

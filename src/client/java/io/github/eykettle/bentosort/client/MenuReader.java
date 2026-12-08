@@ -18,11 +18,13 @@ final class MenuReader {
         List<SlotTarget.SlotState> cells = new ArrayList<>(cellCount);
         for (int cell = 0; cell < cellCount; cell++) {
             Slot slot = menu.getSlot(area.menuIndexOf(cell));
-            ItemStack stack = slot.getItem();
-            cells.add(stack.isEmpty()
-                    ? SlotTarget.SlotState.EMPTY
-                    : new SlotTarget.SlotState(Stacks.keyOf(stack), stack.getCount()));
+            cells.add(stateOf(slot.getItem()));
         }
         return cells;
+    }
+
+    static SlotTarget.SlotState stateOf(ItemStack stack) {
+        return stack.isEmpty() ? SlotTarget.SlotState.EMPTY
+                : new SlotTarget.SlotState(Stacks.keyOf(stack), stack.getCount());
     }
 }

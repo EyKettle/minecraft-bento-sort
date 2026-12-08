@@ -28,6 +28,21 @@ public final class Placement {
         this.regionsNeeded = regionsNeeded;
     }
 
+    /** Earliest-slot packing decides feasibility even when another placement leaves gaps. */
+    static boolean fitsIn(RegionLayout layout, List<StackGroup> groups) {
+        int region = 0;
+        for (StackGroup group : groups) {
+            int remaining = group.cellDemand();
+            while (remaining > 0 && region < layout.regionCount()) {
+                remaining -= layout.region(region++).cellCount();
+            }
+            if (remaining > 0) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /**
      * Places groups into the layout's regions in order.
      *

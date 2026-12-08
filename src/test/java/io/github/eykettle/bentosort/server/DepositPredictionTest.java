@@ -11,6 +11,7 @@ import io.github.eykettle.bentosort.deposit.PredictedDepositPayload;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import net.minecraft.network.HashedPatchMap;
 import net.minecraft.network.HashedStack;
 import net.minecraft.world.SimpleContainer;
@@ -35,7 +36,7 @@ class DepositPredictionTest {
         PredictedDepositPayload prediction = predictedMove(menu, menu.getStateId());
         DepositService.Move actual = move(menu, 16, 64, 0);
 
-        BentoSortServer.applyPrediction(menu, prediction, actual);
+        BentoSortServer.reconcilePrediction(menu, prediction, Optional.of(actual));
 
         assertEquals(Map.of(0, 16, 2, 0), updates.slots);
     }
@@ -46,7 +47,7 @@ class DepositPredictionTest {
         Updates updates = new Updates(menu);
         PredictedDepositPayload prediction = predictedMove(menu, menu.getStateId());
 
-        BentoSortServer.applyPrediction(menu, prediction, move(menu, 0, 64, 16));
+        BentoSortServer.reconcilePrediction(menu, prediction, Optional.of(move(menu, 0, 64, 16)));
 
         assertTrue(updates.slots.isEmpty());
         assertTrue(updates.fullStates.isEmpty());
@@ -59,9 +60,23 @@ class DepositPredictionTest {
         PredictedDepositPayload prediction = predictedMove(menu, menu.getStateId());
         menu.incrementStateId();
 
-        BentoSortServer.applyPrediction(menu, prediction, move(menu, 16, 64, 0));
+        BentoSortServer.reconcilePrediction(menu, prediction, Optional.of(move(menu, 16, 64, 0)));
 
         assertEquals(List.of(16, 64, 0), updates.fullStates);
+    }
+
+    @Test
+    void aRefusedPredictionSynchronizesWithoutMovingTheSourceOrTargets() {
+        Menu menu = new Menu();
+        Updates updates = new Updates(menu);
+        PredictedDepositPayload prediction = predictedMove(menu, menu.getStateId());
+
+        BentoSortServer.reconcilePrediction(menu, prediction, Optional.empty());
+
+        assertEquals(List.of(32, 48, 0), updates.fullStates);
+        assertEquals(List.of(32, 48, 0), menu.slots.stream()
+                .map(slot -> slot.getItem().getCount()).toList());
+        assertTrue(updates.slots.isEmpty());
     }
 
     private static PredictedDepositPayload predictedMove(Menu menu, int state) {

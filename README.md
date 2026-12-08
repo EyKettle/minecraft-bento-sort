@@ -4,15 +4,13 @@ Gives items of the same kind one region of three cells and lets nothing else
 inside it, so they stay together instead of spreading across a row.
 
 Press `R` to sort the whole container, `Ctrl+R` for just the region under your
-pointer. It runs on the client alone, and a server with the mod lets a
-shift-click land in the right region instead of the first free cell.
+pointer. Bento Sort works on the client alone.
 
 ## Categories
 
 A container is cut into three-cell regions, filled column by column, so items
-of one family land on a square. With managed deposit on, a shift-clicked stack
-goes straight to the region its item belongs to. When a container cannot hold
-every item type at one region each, the whole container steps down one level at
+of one family land on a square. When a container cannot hold every item type
+at one region each, the whole container steps down one level at
 a time: items of one family share a region, then items on one of the game's
 category pages share one. Order is never shuffled to make room.
 
@@ -25,14 +23,18 @@ Screens this mod does not recognise are sorted too, since a mod's machine is
 usually a container. A crafting table, a furnace, an anvil and the rest of the
 screens whose slot order carries a recipe are left alone.
 
+## Managed deposit
+
+Turn on managed deposit to put items in their regions when transferring them
+from your inventory into storage. Shift-click, Shift-drag with Mouse Tweaks and
+wheel pushes use the same layout. See [modes and server support](docs/managed-deposit.md).
+
 ## Dependencies
 
 Fabric API is required. Cloth Config backs the settings screen and Mod Menu the
-button that opens it; both are optional.
+button that opens it; both are optional. Mouse Tweaks is also optional.
 
-The mod loads on a dedicated server as well, where it only answers deposit
-requests. A server without it still works: a shift-click is then followed by a
-sort instead.
+On a dedicated server, Bento Sort answers direct deposit requests.
 
 ## Development
 

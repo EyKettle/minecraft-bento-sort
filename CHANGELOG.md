@@ -5,6 +5,34 @@ that does not have one. The section under a heading is what the GitHub Release
 shows, so it is written for a player deciding whether to update rather than as a
 list of commits.
 
+## [0.3.0] — 2026-12-08
+
+### Added
+
+- Managed deposit now supports Shift-drag and wheel pushes with the optional
+  Mouse Tweaks mod, as well as vanilla Shift-double-click. Wheel pushes can land
+  directly without server support.
+- Built-in families for maps, banners, workstations, beds, candles, dyes, wool,
+  and carpets. The family table also accepts `*` and `?` in item and tag names.
+
+### Changed
+
+- Sorting keeps related stacks together across columns when space allows,
+  without increasing the compression level just to avoid a split.
+- Setting choices now appear in English and Chinese. Managed deposit distinguishes
+  direct placement from follow-up sorting; existing configuration values and
+  commands still work.
+
+### Fixed
+
+- Direct deposits use the container's current regions rather than the positions
+  of a hypothetical full sort. A supporting server checks that destination
+  regions have not changed before moving items.
+- Furnace, blast furnace, and smoker items can be sorted while the bundle and
+  shulker-box guard is on.
+- Tags in the family table now match their items, with the first matching family
+  taking precedence.
+
 ## [0.2.3] — 2026-12-06
 
 ### Fixed

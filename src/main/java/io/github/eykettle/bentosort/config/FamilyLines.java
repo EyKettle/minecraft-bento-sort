@@ -1,7 +1,6 @@
 package io.github.eykettle.bentosort.config;
 
 import io.github.eykettle.bentosort.family.FamilyId;
-import io.github.eykettle.bentosort.family.ItemId;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -28,15 +27,13 @@ public final class FamilyLines {
 
     private static final String SEPARATOR = "=";
     private static final String MEMBER_SEPARATOR = ",";
-    private static final String TAG_MARK = "#";
 
     private FamilyLines() {
     }
 
     /** One family as a line, in the notation {@link #read} reads back. */
     public static String write(LayoutConfig.FamilyEntry family) {
-        List<String> members = new ArrayList<>();
-        members.addAll(family.writtenOrder());
+        List<String> members = family.writtenOrder();
         if (members.isEmpty()) {
             return family.id().value();
         }
@@ -76,7 +73,7 @@ public final class FamilyLines {
         for (String member : membersOf(line.substring(separator + SEPARATOR.length()))) {
             Optional<String> problem = LayoutConfig.problemWithMember(member);
             if (problem.isPresent()) {
-                return Optional.of(problem.get().replace("it ", "\"" + member + "\" "));
+                return Optional.of("\"" + member + "\": " + problem.get());
             }
         }
         return Optional.empty();
@@ -112,19 +109,10 @@ public final class FamilyLines {
                 problems.add("family \"" + id + "\" is listed twice, keeping the first");
                 continue;
             }
-            List<String> members = new ArrayList<>();
-            for (String member : separator < 0
-                    ? List.<String>of()
-                    : membersOf(line.substring(separator + SEPARATOR.length()))) {
-                Optional<String> problem = LayoutConfig.problemWithMember(member);
-                if (problem.isPresent()) {
-                    problems.add("family \"" + id + "\" has a member that names nothing ("
-                            + problem.get() + "), skipping it");
-                    continue;
-                }
-                members.add(member);
-            }
-            families.add(LayoutConfig.FamilyEntry.of(FamilyId.of(id), members));
+            List<String> written = separator < 0 ? List.of()
+                    : membersOf(line.substring(separator + SEPARATOR.length()));
+            families.add(new LayoutConfig.FamilyEntry(FamilyId.of(id),
+                    LayoutConfig.readMembers(written, id, problems)));
         }
         return List.copyOf(families);
     }

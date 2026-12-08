@@ -2,6 +2,7 @@ package io.github.eykettle.bentosort.family;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * One way of deciding which family an item belongs to. Resolvers are consulted
@@ -15,17 +16,16 @@ public interface FamilyResolver {
     /** A human-readable kind for diagnostics, e.g. {@code tag}. */
     String kind();
 
-    /**
-     * A resolver that answers from a fixed table of item-to-family entries, used
-     * for items the game's own data does not group.
-     */
-    static FamilyResolver table(List<FamilyMembership> entries) {
+    /** The first matching member owns the item, using its current tags. */
+    static FamilyResolver table(List<FamilyMembership> entries, TagIndex tags) {
         List<FamilyMembership> snapshot = List.copyOf(entries);
+        boolean needsTags = snapshot.stream().anyMatch(entry -> entry.member().isTag());
         return new FamilyResolver() {
             @Override
             public Optional<FamilyId> resolve(ItemId item) {
+                Set<String> itemTags = needsTags ? tags.tagsOf(item) : Set.of();
                 return snapshot.stream()
-                        .filter(entry -> entry.item().equals(item))
+                        .filter(entry -> entry.member().matches(item, itemTags))
                         .map(FamilyMembership::family)
                         .findFirst();
             }

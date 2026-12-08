@@ -1,11 +1,15 @@
 package io.github.eykettle.bentosort.family;
 
-/** A hand-written statement that one item belongs to one family. */
-public record FamilyMembership(ItemId item, FamilyId family) {
+/** A selector joined to the family it claims for. */
+public record FamilyMembership(FamilyMember member, FamilyId family) {
+
+    public FamilyMembership(ItemId item, FamilyId family) {
+        this(FamilyMember.parse(item.toString()), family);
+    }
 
     public FamilyMembership {
-        if (item == null) {
-            throw new IllegalArgumentException("item must not be null");
+        if (member == null) {
+            throw new IllegalArgumentException("member must not be null");
         }
         if (family == null) {
             throw new IllegalArgumentException("family must not be null");

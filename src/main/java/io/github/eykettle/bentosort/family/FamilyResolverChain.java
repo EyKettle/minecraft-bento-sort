@@ -41,7 +41,7 @@ public final class FamilyResolverChain {
         if (!tagPrefixes.isEmpty()) {
             resolvers.add(new TagFamilyResolver(tags, tagPrefixes));
         }
-        resolvers.add(FamilyResolver.table(table));
+        resolvers.add(FamilyResolver.table(table, tags));
         resolvers.add(FamilyResolver.byName());
         return new FamilyResolverChain(resolvers);
     }

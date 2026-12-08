@@ -5,7 +5,7 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import io.github.eykettle.bentosort.click.ClickPace;
 import io.github.eykettle.bentosort.config.LayoutConfig;
 import io.github.eykettle.bentosort.family.FamilyId;
-import io.github.eykettle.bentosort.family.ItemId;
+import io.github.eykettle.bentosort.family.FamilyMember;
 import io.github.eykettle.bentosort.layout.RegionWidthPolicy;
 import io.github.eykettle.bentosort.deposit.DepositMode;
 import io.github.eykettle.bentosort.plan.CompactMode;
@@ -186,9 +186,8 @@ final class Commands {
         }
         for (int index = 0; index < families.size(); index++) {
             LayoutConfig.FamilyEntry family = families.get(index);
-            List<String> members = new ArrayList<>(family.writtenOrder());
             source.sendFeedback(Component.translatable("bento-sort.command.family-line",
-                    index + 1, family.id().value(), String.join(", ", members)));
+                    index + 1, family.id().value(), String.join(", ", family.writtenOrder())));
         }
         return families.size();
     }
@@ -202,7 +201,7 @@ final class Commands {
             }
         }
         List<LayoutConfig.FamilyEntry> families = new ArrayList<>(config.families());
-        families.add(new LayoutConfig.FamilyEntry(FamilyId.of(id), List.of(), List.of()));
+        families.add(new LayoutConfig.FamilyEntry(FamilyId.of(id), List.of()));
         ModConfig.replace(config.withFamilies(families));
         source.sendFeedback(Component.translatable("bento-sort.command.family-added", id,
                 families.size()));
@@ -222,16 +221,14 @@ final class Commands {
         return 1;
     }
 
-    /**
-     * Adds one member to a family.
-     *
-     * <p>A member written with a leading {@code #} is a tag and anything else is an
-     * item, so a player writes the same notation here as in the file. Adding a
-     * member a family already holds is reported rather than silently repeated,
-     * because a repeated member would claim the same item twice and the order it
-     * claims would then be down to which copy came first.
-     */
     private static int addMember(FabricClientCommandSource source, String id, String member) {
+        FamilyMember parsed;
+        try {
+            parsed = FamilyMember.parse(member.strip());
+        } catch (IllegalArgumentException invalid) {
+            source.sendError(Component.translatable("bento-sort.command.invalid-member", member));
+            return 0;
+        }
         LayoutConfig config = ModConfig.current();
         List<LayoutConfig.FamilyEntry> families = new ArrayList<>(config.families());
         for (int index = 0; index < families.size(); index++) {
@@ -239,14 +236,15 @@ final class Commands {
             if (!family.id().value().equals(id)) {
                 continue;
             }
-            if (family.tagMembers().contains(stripHash(member))
-                    || family.itemMembers().contains(ItemId.parse(member))) {
+            String selector = parsed.selectorKey();
+            if (family.members().stream().anyMatch(existing -> existing.selectorKey().equals(selector))) {
                 source.sendError(Component.translatable("bento-sort.command.member-exists",
                         member, id));
                 return 0;
             }
-            families.set(index, LayoutConfig.FamilyEntry.of(family.id(),
-                    appended(family, member)));
+            List<FamilyMember> members = new ArrayList<>(family.members());
+            members.add(parsed);
+            families.set(index, new LayoutConfig.FamilyEntry(family.id(), members));
             ModConfig.replace(config.withFamilies(families));
             source.sendFeedback(Component.translatable("bento-sort.command.member-added",
                     member, id));
@@ -254,16 +252,6 @@ final class Commands {
         }
         source.sendError(Component.translatable("bento-sort.command.no-such-family", id));
         return 0;
-    }
-
-    private static List<String> appended(LayoutConfig.FamilyEntry family, String member) {
-        List<String> members = new ArrayList<>(family.writtenOrder());
-        members.add(member);
-        return members;
-    }
-
-    private static String stripHash(String member) {
-        return member.startsWith("#") ? member.substring(1) : member;
     }
 
     /**

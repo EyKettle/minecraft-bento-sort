@@ -18,6 +18,7 @@
   "bento-sort.command.family-added": "Family \"%s\" added at position %s",
   "bento-sort.command.family-removed": "Family \"%s\" removed",
   "bento-sort.command.no-such-family": "No family is named \"%s\"",
+  "bento-sort.command.invalid-member": "Invalid series member: %s",
   "bento-sort.command.member-exists": "\"%s\" is already a member of \"%s\"",
   "bento-sort.command.member-added": "\"%s\" added to family \"%s\"",
   "bento-sort.command.reloaded": "Configuration reloaded",

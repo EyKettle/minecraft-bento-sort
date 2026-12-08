@@ -70,7 +70,7 @@ class FamilyResolverChainTest {
     void reorderingTheChainChangesTheFamily() {
         FamilyResolverChain tableFirst = new FamilyResolverChain(List.of(
                 FamilyResolver.table(List.of(new FamilyMembership(
-                        ItemId.parse("minecraft:iron_ingot"), FamilyId.of("metals")))),
+                        ItemId.parse("minecraft:iron_ingot"), FamilyId.of("metals"))), IRON_TAGS),
                 FamilyResolver.byName()));
 
         assertEquals(Optional.of(FamilyId.of("metals")),

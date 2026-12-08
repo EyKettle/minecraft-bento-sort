@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.eykettle.bentosort.family.FamilyId;
-import io.github.eykettle.bentosort.family.ItemId;
+import io.github.eykettle.bentosort.family.FamilyMember;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -20,9 +20,11 @@ class FamilyLinesTest {
 
     @Test
     void aFamilySurvivesTheRoundTripThroughALine() {
-        LayoutConfig.FamilyEntry written = LayoutConfig.FamilyEntry.of(
+        LayoutConfig.FamilyEntry written = new LayoutConfig.FamilyEntry(
                 FamilyId.of("iron"),
-                List.of("#c:ingots/iron", "minecraft:iron_ingot", "minecraft:iron_block"));
+                List.of(FamilyMember.parse("#c:ingots/iron"),
+                        FamilyMember.parse("minecraft:iron_ingot"),
+                        FamilyMember.parse("minecraft:iron_block")));
 
         List<String> lines = FamilyLines.writeAll(List.of(written));
         List<String> problems = new ArrayList<>();
@@ -45,7 +47,7 @@ class FamilyLinesTest {
     @Test
     void aFamilyWithNoMembersIsJustItsId() {
         LayoutConfig.FamilyEntry empty = new LayoutConfig.FamilyEntry(
-                FamilyId.of("gold"), List.of(), List.of());
+                FamilyId.of("gold"), List.of());
 
         assertEquals("gold", FamilyLines.write(empty));
         assertEquals(List.of(empty), FamilyLines.read(List.of("gold"), new ArrayList<>()));
@@ -93,9 +95,8 @@ class FamilyLinesTest {
         List<LayoutConfig.FamilyEntry> families = FamilyLines.read(
                 List.of("iron = minecraft:iron_ingot, , minecraft:iron_block"), problems);
 
-        assertEquals(List.of(ItemId.parse("minecraft:iron_ingot"),
-                        ItemId.parse("minecraft:iron_block")),
-                families.getFirst().itemMembers());
+        assertEquals(List.of("minecraft:iron_ingot", "minecraft:iron_block"),
+                families.getFirst().writtenOrder());
         assertTrue(problems.isEmpty(), problems.toString());
     }
 
@@ -107,9 +108,8 @@ class FamilyLinesTest {
                 List.of("iron = minecraft:iron_ingot, minecraft:, minecraft:iron_block"),
                 problems);
 
-        assertEquals(List.of(ItemId.parse("minecraft:iron_ingot"),
-                        ItemId.parse("minecraft:iron_block")),
-                families.getFirst().itemMembers());
+        assertEquals(List.of("minecraft:iron_ingot", "minecraft:iron_block"),
+                families.getFirst().writtenOrder());
         assertEquals(1, problems.size(), problems.toString());
     }
 
@@ -121,8 +121,7 @@ class FamilyLinesTest {
                 List.of("iron = minecraft:iron_ingot", "iron = minecraft:iron_block"), problems);
 
         assertEquals(1, families.size());
-        assertEquals(List.of(ItemId.parse("minecraft:iron_ingot")),
-                families.getFirst().itemMembers());
+        assertEquals(List.of("minecraft:iron_ingot"), families.getFirst().writtenOrder());
         assertTrue(problems.getFirst().contains("twice"), problems.toString());
     }
 

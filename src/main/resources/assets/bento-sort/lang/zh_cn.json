@@ -18,6 +18,7 @@
   "bento-sort.command.family-added": "系列「%s」已加入，位于第 %s 位",
   "bento-sort.command.family-removed": "系列「%s」已移除",
   "bento-sort.command.no-such-family": "没有名为「%s」的系列",
+  "bento-sort.command.invalid-member": "无效的系列成员：%s",
   "bento-sort.command.member-exists": "「%s」已经是「%s」的成员",
   "bento-sort.command.member-added": "「%s」已加入系列「%s」",
   "bento-sort.command.reloaded": "配置已重新读取",

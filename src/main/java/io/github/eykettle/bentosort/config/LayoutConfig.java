@@ -9,10 +9,10 @@ import com.google.gson.JsonSyntaxException;
 import io.github.eykettle.bentosort.click.ClickPace;
 import io.github.eykettle.bentosort.deposit.DepositMode;
 import io.github.eykettle.bentosort.family.FamilyId;
+import io.github.eykettle.bentosort.family.FamilyMember;
 import io.github.eykettle.bentosort.family.FamilyMembership;
 import io.github.eykettle.bentosort.family.FamilyResolver;
 import io.github.eykettle.bentosort.family.FamilyResolverChain;
-import io.github.eykettle.bentosort.family.ItemId;
 import io.github.eykettle.bentosort.family.TagFamilyResolver;
 import io.github.eykettle.bentosort.family.TagIndex;
 import io.github.eykettle.bentosort.layout.RegionWidthPolicy;
@@ -70,9 +70,6 @@ public record LayoutConfig(
     private static final String KEY_FAMILY_ID = "id";
     private static final String KEY_MEMBERS = "members";
 
-    /** A member written as a tag is prefixed with {@code #}, as item tags are written everywhere else. */
-    private static final String TAG_MARK = "#";
-
     /** One resolver name, as it appears in the file. */
     private static final String TAG = "tag";
     private static final String TABLE = "table";
@@ -99,71 +96,18 @@ public record LayoutConfig(
                 DepositMode.OFF, true, true, false, false, true, List.of(), List.of());
     }
 
-    /**
-     * One family and the items and tags it claims.
-     *
-     * <p>A family's position in the configuration's list is its position in the
-     * container, so the list is an order as well as a membership table. A tag
-     * member claims every item carrying that tag; an item member claims one item.
-     *
-     * <p>The members keep the order they were written in, tags and items interleaved.
-     * That order is the record's fourth component because nothing else can carry it:
-     * splitting the members into a tag list and an item list keeps each list's order
-     * and loses the order between them, and a round trip through the settings screen
-     * would then hand the player back a line they did not write.
-     */
-    public record FamilyEntry(FamilyId id, List<String> tagMembers, List<ItemId> itemMembers,
-            List<String> writtenOrder) {
+    /** A family whose ordered members drive both matching and persistence. */
+    public record FamilyEntry(FamilyId id, List<FamilyMember> members) {
 
         public FamilyEntry {
             if (id == null) {
                 throw new IllegalArgumentException("a family needs an id");
             }
-            tagMembers = List.copyOf(tagMembers);
-            itemMembers = List.copyOf(itemMembers);
-            writtenOrder = List.copyOf(writtenOrder);
+            members = List.copyOf(members);
         }
 
-        /**
-         * A family whose members are given as the tags and items a caller holds apart.
-         *
-         * <p>The interleaved order is rebuilt as every tag followed by every item,
-         * which is the best this constructor can know: the caller kept them in two
-         * lists, so the order between the two was never recorded. A caller that knows
-         * the order a player wrote uses {@link #of}.
-         */
-        public FamilyEntry(FamilyId id, List<String> tagMembers, List<ItemId> itemMembers) {
-            this(id, tagMembers, itemMembers, interleave(tagMembers, itemMembers));
-        }
-
-        private static List<String> interleave(List<String> tagMembers,
-                List<ItemId> itemMembers) {
-            List<String> members = new ArrayList<>(tagMembers.size() + itemMembers.size());
-            tagMembers.forEach(tag -> members.add(TAG_MARK + tag));
-            itemMembers.forEach(item -> members.add(item.toString()));
-            return members;
-        }
-
-        /** The members in the order they were written, tags and items interleaved. */
-        public static FamilyEntry of(FamilyId id, List<String> members) {
-            List<String> tags = new ArrayList<>(members.size());
-            List<ItemId> items = new ArrayList<>(members.size());
-            List<String> order = new ArrayList<>(members.size());
-            for (String member : members) {
-                if (member == null || member.isBlank()) {
-                    continue;
-                }
-                if (member.startsWith(TAG_MARK)) {
-                    String tag = member.substring(TAG_MARK.length());
-                    tags.add(tag);
-                    order.add(TAG_MARK + tag);
-                } else {
-                    ItemId item = ItemId.parse(member);
-                    items.add(item);
-                    order.add(item.toString());
-                }
-            }
-            return new FamilyEntry(id, tags, items, order);
+        public List<String> writtenOrder() {
+            return members.stream().map(FamilyMember::written).toList();
         }
     }
 
@@ -389,29 +333,14 @@ public record LayoutConfig(
         return List.copyOf(usable);
     }
 
-    /**
-     * Why a member cannot join a family, or empty when it can.
-     *
-     * <p>The check exists because a member is parsed into an {@link ItemId} or a tag
-     * name, and both reject a blank: an empty entry in the file is a leftover comma,
-     * which the reader would otherwise have to crash on or swallow silently.
-     */
-    public static Optional<String> problemWithMember(String member) {
-        if (member == null || member.isBlank()) {
-            return Optional.of("it is blank");
-        }
-        if (member.startsWith(TAG_MARK)) {
-            String tag = member.substring(TAG_MARK.length());
-            return tag.isBlank()
-                    ? Optional.of("it says \"#\" without a tag name")
-                    : Optional.empty();
-        }
+    /** The first problem in a written member, for the settings field's validation. */
+    static Optional<String> problemWithMember(String member) {
         try {
-            ItemId.parse(member);
-        } catch (IllegalArgumentException e) {
-            return Optional.of("it does not name an item: " + e.getMessage());
+            FamilyMember.parse(member);
+            return Optional.empty();
+        } catch (IllegalArgumentException invalid) {
+            return Optional.of(invalid.getMessage());
         }
-        return Optional.empty();
     }
 
     private static List<FamilyEntry> readFamilies(JsonElement element, List<String> problems) {
@@ -443,32 +372,33 @@ public record LayoutConfig(
                 problems.add("family \"" + id + "\" is listed twice, keeping the first");
                 continue;
             }
-            List<String> members = family.has(KEY_MEMBERS)
-                    ? readMembers(family.get(KEY_MEMBERS), id, problems)
+            List<String> written = family.has(KEY_MEMBERS)
+                    ? readStringList(family.get(KEY_MEMBERS), KEY_MEMBERS, problems)
                     : List.of();
-            families.add(FamilyEntry.of(FamilyId.of(id), members));
+            families.add(new FamilyEntry(FamilyId.of(id), readMembers(written, id, problems)));
         }
         return List.copyOf(families);
     }
 
-    private static List<String> readMembers(JsonElement element, String familyId,
+    static List<FamilyMember> readMembers(List<String> written, String familyId,
             List<String> problems) {
-        List<String> written = readStringList(element, KEY_MEMBERS, problems);
-        List<String> usable = new ArrayList<>(written.size());
+        List<FamilyMember> usable = new ArrayList<>(written.size());
         Set<String> seen = new LinkedHashSet<>();
         for (String member : written) {
-            Optional<String> problem = problemWithMember(member);
-            if (problem.isPresent()) {
-                problems.add("family \"" + familyId + "\" has a member that names nothing ("
-                        + problem.get() + "), skipping it");
+            FamilyMember parsed;
+            try {
+                parsed = FamilyMember.parse(member);
+            } catch (IllegalArgumentException invalid) {
+                problems.add("family \"" + familyId + "\" has a member that names nothing: \""
+                        + member + "\" (" + invalid.getMessage() + "), skipping it");
                 continue;
             }
-            if (!seen.add(member)) {
+            if (!seen.add(parsed.selectorKey())) {
                 problems.add("family \"" + familyId + "\" lists \"" + member
                         + "\" twice, keeping the first");
                 continue;
             }
-            usable.add(member);
+            usable.add(parsed);
         }
         return List.copyOf(usable);
     }
@@ -485,7 +415,7 @@ public record LayoutConfig(
             chain.add(new TagFamilyResolver(tags, tagPrefixes));
         }
         if (resolveByTable) {
-            chain.add(FamilyResolver.table(memberships()));
+            chain.add(familyTable(tags));
         }
         if (resolveByName) {
             chain.add(FamilyResolver.byName());
@@ -506,14 +436,14 @@ public record LayoutConfig(
                 sortUnknownMenus);
     }
 
-    private List<FamilyMembership> memberships() {
+    FamilyResolver familyTable(TagIndex tags) {
         List<FamilyMembership> memberships = new ArrayList<>();
         for (FamilyEntry family : families) {
-            for (ItemId item : family.itemMembers()) {
-                memberships.add(new FamilyMembership(item, family.id()));
+            for (FamilyMember member : family.members()) {
+                memberships.add(new FamilyMembership(member, family.id()));
             }
         }
-        return memberships;
+        return FamilyResolver.table(memberships, tags);
     }
 
     /**
@@ -576,16 +506,6 @@ public record LayoutConfig(
         }
         root.add(KEY_FAMILIES, familyArray);
         return new GsonBuilder().setPrettyPrinting().create().toJson(root);
-    }
-
-    /** The family a table member names, if any, which a command reports back. */
-    public Optional<FamilyId> familyOf(ItemId item) {
-        for (FamilyEntry family : families) {
-            if (family.itemMembers().contains(item)) {
-                return Optional.of(family.id());
-            }
-        }
-        return Optional.empty();
     }
 
     /**

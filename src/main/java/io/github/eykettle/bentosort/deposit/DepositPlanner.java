@@ -1,6 +1,7 @@
 package io.github.eykettle.bentosort.deposit;
 
 import io.github.eykettle.bentosort.family.StackKey;
+import io.github.eykettle.bentosort.layout.ContainerShape;
 import io.github.eykettle.bentosort.plan.ContainerContents;
 import io.github.eykettle.bentosort.plan.FrozenCells;
 import io.github.eykettle.bentosort.plan.ItemStackSpec;
@@ -8,7 +9,6 @@ import io.github.eykettle.bentosort.plan.LayoutPlanner;
 import io.github.eykettle.bentosort.plan.LayoutSettings;
 import io.github.eykettle.bentosort.plan.Placement;
 import io.github.eykettle.bentosort.plan.SlotTarget;
-import io.github.eykettle.bentosort.layout.ContainerShape;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -50,9 +50,9 @@ public final class DepositPlanner {
         if (count < 1) {
             return Optional.empty();
         }
-        List<ItemStackSpec> withTheStack = new ArrayList<>(
-                ContainerContents.of(cells, frozen, maxStackSizeOf));
-        withTheStack.add(new ItemStackSpec(stack, count, maxStackSizeOf.applyAsInt(stack)));
+        List<SlotTarget.SlotState> future = new ArrayList<>(cells);
+        future.add(new SlotTarget.SlotState(stack, count));
+        List<ItemStackSpec> withTheStack = ContainerContents.of(future, frozen, maxStackSizeOf);
 
         LayoutPlanner planner = settings.plannerFor(shape).withFrozen(frozen);
         LayoutPlanner.Result planned = planner.arrange(withTheStack);

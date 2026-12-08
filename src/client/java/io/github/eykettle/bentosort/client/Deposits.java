@@ -55,6 +55,21 @@ public final class Deposits {
         }
     }
 
+    /** Preserves the amount Mouse Tweaks can push; only the destination changes. */
+    public static Optional<List<Slot>> wheelTargets(AbstractContainerScreen<?> screen, Slot source,
+            int count) {
+        LayoutSettings settings = ModConfig.settings();
+        ItemStack stack = source.getItem();
+        if (settings.depositMode() == DepositMode.OFF || count < 1 || count > stack.getCount()) {
+            return Optional.empty();
+        }
+        return viewOf(screen, source, settings).flatMap(view -> {
+            List<Slot> targets = planTargets(screen.getMenu(), view.area(), settings, stack, count);
+            int room = targets.stream().mapToInt(slot -> DepositService.roomIn(slot, stack)).sum();
+            return room >= count ? Optional.of(targets) : Optional.empty();
+        });
+    }
+
     private static Optional<DepositService> viewOf(AbstractContainerScreen<?> screen, Slot source,
             LayoutSettings settings) {
         Minecraft client = Minecraft.getInstance();

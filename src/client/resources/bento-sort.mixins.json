@@ -3,6 +3,7 @@
   "minVersion": "0.8.7",
   "package": "io.github.eykettle.bentosort.client.mixin",
   "compatibilityLevel": "JAVA_25",
-  "client": ["ContainerScreenMixin"],
+  "plugin": "io.github.eykettle.bentosort.client.mixin.BentoSortMixinPlugin",
+  "client": ["ContainerScreenMixin", "MouseTweaksWheelMixin"],
   "injectors": {"defaultRequire": 1}
 }

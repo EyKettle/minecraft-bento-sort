@@ -104,6 +104,38 @@ class DepositPlannerTest {
     }
 
     @Test
+    void oneItemCanFillTheLastSpaceInAnExistingStack() {
+        ContainerShape shape = new ContainerShape(1, 1);
+        List<SlotTarget.SlotState> cells = List.of(new SlotTarget.SlotState(IRON, 63));
+
+        List<Integer> room = DepositPlanner.cellsFor(cells, shape, LayoutSettings.defaults(),
+                IRON, 1, SIXTY_FOUR, FrozenCells.none()).orElseThrow();
+
+        assertEquals(List.of(0), room);
+    }
+
+    @Test
+    void oneItemKeepsTheOtherKindsRegionFreeOfIt() {
+        List<SlotTarget.SlotState> cells = chest();
+        cells.set(0, new SlotTarget.SlotState(GOLD, 64));
+        cells.set(9, new SlotTarget.SlotState(IRON, 64));
+
+        List<Integer> room = DepositPlanner.cellsFor(cells, CHEST, LayoutSettings.defaults(),
+                IRON, 1, SIXTY_FOUR, FrozenCells.none()).orElseThrow();
+
+        assertEquals(List.of(10), room);
+    }
+
+    @Test
+    void oneMoreItemCannotEnterAFullStackWithoutAnExtraCell() {
+        ContainerShape shape = new ContainerShape(1, 1);
+        List<SlotTarget.SlotState> cells = List.of(new SlotTarget.SlotState(IRON, 64));
+
+        assertTrue(DepositPlanner.cellsFor(cells, shape, LayoutSettings.defaults(),
+                IRON, 1, SIXTY_FOUR, FrozenCells.none()).isEmpty());
+    }
+
+    @Test
     void anEmptyStackIsNotADeposit() {
         assertTrue(DepositPlanner.cellsFor(chest(), CHEST, LayoutSettings.defaults(),
                 IRON, 0, SIXTY_FOUR, FrozenCells.none()).isEmpty());

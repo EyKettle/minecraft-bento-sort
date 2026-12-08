@@ -140,10 +140,12 @@ class FamilyLinesTest {
     }
 
     @Test
-    void aProblemNamesTheMemberThatCausedIt() {
-        assertTrue(FamilyLines.problemWith("iron = minecraft:iron_ingot, minecraft:")
-                .orElseThrow().contains("minecraft:"),
-                "the message should quote the member, not just say something is wrong");
-        assertTrue(FamilyLines.problemWith("iron = #").orElseThrow().contains("#"));
+    void problemsNameEachMemberThatCausedThem() {
+        List<String> problems = new ArrayList<>();
+        FamilyLines.read(List.of("iron = minecraft:iron_ingot, minecraft:, #"), problems);
+
+        assertEquals(2, problems.size());
+        assertTrue(problems.getFirst().contains("minecraft:"));
+        assertTrue(problems.getLast().contains("\"#\""));
     }
 }

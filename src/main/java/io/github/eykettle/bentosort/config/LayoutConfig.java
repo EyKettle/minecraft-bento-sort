@@ -333,16 +333,6 @@ public record LayoutConfig(
         return List.copyOf(usable);
     }
 
-    /** The first problem in a written member, for the settings field's validation. */
-    static Optional<String> problemWithMember(String member) {
-        try {
-            FamilyMember.parse(member);
-            return Optional.empty();
-        } catch (IllegalArgumentException invalid) {
-            return Optional.of(invalid.getMessage());
-        }
-    }
-
     private static List<FamilyEntry> readFamilies(JsonElement element, List<String> problems) {
         if (!element.isJsonArray()) {
             problems.add("\"" + KEY_FAMILIES + "\" must be a list");

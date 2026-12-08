@@ -8,6 +8,7 @@ import io.github.eykettle.bentosort.layout.RegionWidthPolicy;
 import io.github.eykettle.bentosort.plan.CompactMode;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import me.shedaniel.clothconfig2.api.ConfigBuilder;
 import me.shedaniel.clothconfig2.api.ConfigCategory;
 import me.shedaniel.clothconfig2.api.ConfigEntryBuilder;
@@ -160,18 +161,12 @@ final class ConfigScreen {
                 .setExpanded(true)
                 .setAddButtonTooltip(Component.translatable("bento-sort.config.families.add"))
                 .setRemoveButtonTooltip(Component.translatable("bento-sort.config.families.remove"))
-                .setCellErrorSupplier(line -> FamilyLines.problemWith(line)
-                        .map(Component::literal))
-                .setTooltip(Component.translatable("bento-sort.config.families.tooltip"))
+                .setTooltipSupplier(ConfigScreen::familyTooltip)
                 .setSaveConsumer(lines -> familyLines.set(List.copyOf(lines)))
                 .build());
 
         builder.setSavingRunnable(() -> {
-            // A line that cannot be read is shown beside itself while it is being
-            // typed, and is dropped here rather than failing the save: the rest of the
-            // table is still what the player arranged, and the same rule the file
-            // reader follows. A line left blank is dropped silently, because Add
-            // produces one.
+            // Invalid members are warnings in the list tooltip so valid entries can still save.
             List<LayoutConfig.FamilyEntry> families =
                     FamilyLines.read(familyLines.get(), new ArrayList<>());
             LayoutConfig next = current.withWidthPolicy(chosen.get())
@@ -185,5 +180,17 @@ final class ConfigScreen {
             ModConfig.replace(next);
         });
         return builder.build();
+    }
+
+    private static Optional<Component[]> familyTooltip(List<String> lines) {
+        List<String> problems = new ArrayList<>();
+        FamilyLines.read(lines, problems);
+        List<Component> help = new ArrayList<>();
+        help.add(Component.translatable("bento-sort.config.families.tooltip"));
+        if (!problems.isEmpty()) {
+            help.add(Component.translatable("bento-sort.config.families.skipped"));
+            problems.stream().map(Component::literal).forEach(help::add);
+        }
+        return Optional.of(help.toArray(Component[]::new));
     }
 }

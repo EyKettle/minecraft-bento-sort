@@ -8,12 +8,12 @@ public final class FamilyMember {
     private static final String TAG_MARK = "#";
 
     private final String written;
-    private final ItemId id;
+    private final MemberPattern pattern;
     private final boolean tag;
 
-    private FamilyMember(String written, ItemId id, boolean tag) {
+    private FamilyMember(String written, MemberPattern pattern, boolean tag) {
         this.written = written;
-        this.id = id;
+        this.pattern = pattern;
         this.tag = tag;
     }
 
@@ -23,7 +23,7 @@ public final class FamilyMember {
         }
         boolean tag = written.startsWith(TAG_MARK);
         String identifier = tag ? written.substring(TAG_MARK.length()) : written;
-        return new FamilyMember(written, ItemId.parse(identifier), tag);
+        return new FamilyMember(written, MemberPattern.parse(identifier), tag);
     }
 
     public String written() {
@@ -32,7 +32,7 @@ public final class FamilyMember {
 
     /** Spelling-independent identity for recognizing a repeated member. */
     public String selectorKey() {
-        return (tag ? TAG_MARK : "") + id;
+        return (tag ? TAG_MARK : "") + pattern.id();
     }
 
     boolean isTag() {
@@ -40,7 +40,7 @@ public final class FamilyMember {
     }
 
     boolean matches(ItemId item, Set<String> itemTags) {
-        return tag ? itemTags.contains(id.toString()) : id.equals(item);
+        return tag ? itemTags.stream().anyMatch(pattern::matchesTag) : pattern.matches(item);
     }
 
     @Override

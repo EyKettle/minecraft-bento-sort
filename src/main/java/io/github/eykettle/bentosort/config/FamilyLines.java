@@ -4,7 +4,6 @@ import io.github.eykettle.bentosort.family.FamilyId;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -47,36 +46,6 @@ public final class FamilyLines {
             lines.add(write(family));
         }
         return List.copyOf(lines);
-    }
-
-    /**
-     * What the settings screen should say about one line beside it, or empty when the
-     * line can be read.
-     *
-     * <p>A blank line is not a problem: the screen's add button produces one, and a
-     * player who leaves it blank is saying nothing rather than saying something wrong.
-     * The message is short because it sits in a tooltip next to the line. It reports
-     * the first thing wrong rather than all of them, because a cell shows one tooltip.
-     */
-    public static Optional<String> problemWith(String line) {
-        if (line == null || line.isBlank()) {
-            return Optional.empty();
-        }
-        int separator = line.indexOf(SEPARATOR);
-        String id = (separator < 0 ? line : line.substring(0, separator)).trim();
-        if (id.isEmpty()) {
-            return Optional.of("a family id is needed before " + SEPARATOR);
-        }
-        if (separator < 0) {
-            return Optional.empty();
-        }
-        for (String member : membersOf(line.substring(separator + SEPARATOR.length()))) {
-            Optional<String> problem = LayoutConfig.problemWithMember(member);
-            if (problem.isPresent()) {
-                return Optional.of("\"" + member + "\": " + problem.get());
-            }
-        }
-        return Optional.empty();
     }
 
     /**

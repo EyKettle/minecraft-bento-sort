@@ -5,6 +5,7 @@ import io.github.eykettle.bentosort.layout.ContainerShape;
 import io.github.eykettle.bentosort.layout.Region;
 import io.github.eykettle.bentosort.plan.ContainerContents;
 import io.github.eykettle.bentosort.plan.FrozenCells;
+import io.github.eykettle.bentosort.plan.GroupKey;
 import io.github.eykettle.bentosort.plan.LayoutSettings;
 import io.github.eykettle.bentosort.plan.SlotTarget.SlotState;
 import java.util.ArrayList;
@@ -49,11 +50,11 @@ public final class DepositPlanner {
         var contents = ContainerContents.of(storage.cells(), storage.frozen(), storage.stackLimits()::get);
         // An arrival cannot promote the container to a tighter grouping.
         var level = planner.fittingLevel(contents).orElse(planner.compact().startingLevel());
-        Optional<String> group = planner.groupKeyOf(incoming, level);
+        Optional<GroupKey> group = planner.groupKeyOf(incoming, level);
         if (group.isEmpty()) {
             return Optional.empty();
         }
-        Map<StackKey, Optional<String>> groups = new HashMap<>();
+        Map<StackKey, Optional<GroupKey>> groups = new HashMap<>();
         groups.put(incoming, group);
         List<Integer> refills = new ArrayList<>();
         List<Integer> sameGroupRoom = new ArrayList<>();

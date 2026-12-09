@@ -20,7 +20,22 @@ final class MenuReader {
             Slot slot = menu.getSlot(area.menuIndexOf(cell));
             cells.add(stateOf(slot.getItem()));
         }
-        return cells;
+        return List.copyOf(cells);
+    }
+
+    /** One observed menu value, including the cursor and retaining no live stacks. */
+    record Contents(List<SlotTarget.SlotState> slots, SlotTarget.SlotState carried) {
+        Contents {
+            slots = List.copyOf(slots);
+        }
+    }
+
+    static Contents snapshot(AbstractContainerMenu menu) {
+        List<SlotTarget.SlotState> slots = new ArrayList<>(menu.slots.size());
+        for (Slot slot : menu.slots) {
+            slots.add(stateOf(slot.getItem()));
+        }
+        return new Contents(slots, stateOf(menu.getCarried()));
     }
 
     static SlotTarget.SlotState stateOf(ItemStack stack) {

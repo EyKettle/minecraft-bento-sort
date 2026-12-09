@@ -63,7 +63,7 @@ final class ScreenHooks {
     private static SortableArea area;
 
     /** The gate for the open menu, keyed by which menu that is. */
-    private static final OpenSortGates openGates = new OpenSortGates();
+    private static final OpenSortGates<MenuReader.Contents> openGates = new OpenSortGates<>();
 
     /**
      * Reads the player's configuration once, at client start.
@@ -387,32 +387,9 @@ final class ScreenHooks {
         openGates.observe(menu, () -> {
             OpenedMenu opened = MenuSlots.read(menu, client.player);
             return SortableArea.externalStorage(opened, ModConfig.settings().sortUnknownMenus())
-                    .map(sortable -> new OpenSortGates.Observation<>(fingerprint(menu), sortable));
+                    .map(sortable -> new OpenSortGates.Observation<>(MenuReader.snapshot(menu), sortable));
         }, OPEN_SETTLE_TICKS).ifPresent(sortable ->
                 start(client, screen, SortRequest.onOpen(sortable), sortable));
-    }
-
-    /**
-     * What the container looks like now, as text.
-     *
-     * <p>The stack on the cursor is part of it: a click that only picks something up
-     * changes no slot, and a fingerprint that watched slots alone would call that
-     * click never landing.
-     */
-    private static String fingerprint(AbstractContainerMenu menu) {
-        StringBuilder text = new StringBuilder(menu.slots.size() * 8);
-        for (Slot slot : menu.slots) {
-            ItemStack stack = slot.getItem();
-            text.append(stack.isEmpty() ? "-" : Stacks.keyOf(stack).toString())
-                    .append(':')
-                    .append(stack.getCount())
-                    .append('|');
-        }
-        ItemStack carried = menu.getCarried();
-        text.append(carried.isEmpty() ? "-" : Stacks.keyOf(carried).toString())
-                .append(':')
-                .append(carried.getCount());
-        return text.toString();
     }
 
     /** How many of this stack kind fit in one cell of this container. */

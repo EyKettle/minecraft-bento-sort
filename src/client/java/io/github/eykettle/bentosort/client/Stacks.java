@@ -2,6 +2,7 @@ package io.github.eykettle.bentosort.client;
 
 import io.github.eykettle.bentosort.family.ItemId;
 import io.github.eykettle.bentosort.family.StackKey;
+import io.github.eykettle.bentosort.stacks.GameStacks;
 import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -13,10 +14,8 @@ import net.minecraft.world.item.ItemStack;
 /**
  * Reads the game's stacks as the layout core's own values, and back again.
  *
- * <p>Two stacks merge in game when the item is the same and every component
- * matches. {@link StackKey} has to carry exactly that distinction, so the variant
- * is the component patch's own {@code toString}: equal patches print equal text,
- * and two patches that print differently are two stacks the game keeps apart.
+ * <p>The shared game adapter owns component equality and its private copy. No
+ * diagnostic text is used as stack identity here.
  *
  * <p>Nothing here is cached. A stack's components change as it is damaged or
  * renamed, and a cache keyed on the stack would answer from a state the game has
@@ -27,19 +26,12 @@ final class Stacks {
     private Stacks() {
     }
 
-    /** The family core's name for a registry item. */
-    static ItemId itemIdOf(ItemStack stack) {
-        Identifier key = BuiltInRegistries.ITEM.getKey(stack.getItem());
-        return new ItemId(key.getNamespace(), key.getPath());
-    }
-
     /**
      * The layout core's name for this stack: the item plus everything the game
      * compares before it merges two stacks.
      */
     static StackKey keyOf(ItemStack stack) {
-        String patch = stack.getComponentsPatch().toString();
-        return new StackKey(itemIdOf(stack), patch.isEmpty() ? "" : patch);
+        return GameStacks.keyOf(stack);
     }
 
     /** How many of this stack fit in one cell. */

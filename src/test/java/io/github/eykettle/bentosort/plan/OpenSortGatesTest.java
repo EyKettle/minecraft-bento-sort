@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 
 class OpenSortGatesTest {
 
-    private static Optional<String> observe(OpenSortGates gates, Object menu,
+    private static Optional<String> observe(OpenSortGates<String> gates, Object menu,
             String fingerprint, int settledAfter) {
         return gates.observe(menu,
                 () -> Optional.of(new OpenSortGates.Observation<>(fingerprint, fingerprint)),
@@ -20,10 +20,10 @@ class OpenSortGatesTest {
 
     @Test
     void theSameMenuIsReadOnlyUntilItsOpeningIsConsumed() {
-        OpenSortGates gates = new OpenSortGates();
+        OpenSortGates<String> gates = new OpenSortGates<>();
         Object menu = new Object();
         AtomicInteger reads = new AtomicInteger();
-        Supplier<Optional<OpenSortGates.Observation<String>>> read = () -> {
+        Supplier<Optional<OpenSortGates.Observation<String, String>>> read = () -> {
             reads.incrementAndGet();
             return Optional.of(new OpenSortGates.Observation<>("contents", "area"));
         };
@@ -41,7 +41,7 @@ class OpenSortGatesTest {
         Menu first = new Menu(7);
         Menu next = new Menu(7);
         assertEquals(first, next);
-        OpenSortGates gates = new OpenSortGates();
+        OpenSortGates<String> gates = new OpenSortGates<>();
         assertEquals(Optional.of("first"), observe(gates, first, "first", 1));
         assertEquals(Optional.of("next"), observe(gates, next, "next", 1));
         assertTrue(gates.isSpent());
@@ -49,7 +49,7 @@ class OpenSortGatesTest {
 
     @Test
     void workingInsideOneMenuDoesNotRearmIt() {
-        OpenSortGates gates = new OpenSortGates();
+        OpenSortGates<String> gates = new OpenSortGates<>();
         Object menu = new Object();
         assertEquals(Optional.of("a"), observe(gates, menu, "a", 1));
         assertTrue(gates.observe(menu, () -> {
@@ -59,7 +59,7 @@ class OpenSortGatesTest {
 
     @Test
     void forgettingMakesTheNextLookANewOpen() {
-        OpenSortGates gates = new OpenSortGates();
+        OpenSortGates<String> gates = new OpenSortGates<>();
         Object menu = new Object();
         observe(gates, menu, "a", 1);
         gates.forget();
@@ -69,7 +69,7 @@ class OpenSortGatesTest {
 
     @Test
     void aMenuWithoutEligibleWorkIsConsumedWithoutRepeatedReads() {
-        OpenSortGates gates = new OpenSortGates();
+        OpenSortGates<String> gates = new OpenSortGates<>();
         Object menu = new Object();
         AtomicInteger reads = new AtomicInteger();
         for (int tick = 0; tick < 20; tick++) {
@@ -84,7 +84,7 @@ class OpenSortGatesTest {
 
     @Test
     void oneMenuStillWaitsForItsContentsAndReturnsTheLatestObservedValue() {
-        OpenSortGates gates = new OpenSortGates();
+        OpenSortGates<String> gates = new OpenSortGates<>();
         Object menu = new Object();
         assertTrue(observe(gates, menu, "", 2).isEmpty());
         assertTrue(observe(gates, menu, "arrived", 2).isEmpty());

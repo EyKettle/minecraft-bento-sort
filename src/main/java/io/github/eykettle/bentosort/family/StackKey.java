@@ -1,33 +1,38 @@
 package io.github.eykettle.bentosort.family;
 
-/**
- * The identity of a stack that may be merged with another.
- *
- * <p>An item's registry name does not decide whether two stacks merge. Two
- * diamond pickaxes at different durability are the same {@link ItemId} and still
- * never merge; so do a named ingot and a plain one. The game compares the item
- * and every component on it, so a mergeable kind needs both halves.
- *
- * <p>The {@code variant} is opaque to this package and to the planner: whoever
- * reads the game's stacks supplies it, and must supply the same string for two
- * stacks exactly when the game would let them merge. An empty variant means the
- * plain item, which is every stack that carries no components.
- *
- * @param item    the registry item
- * @param variant what distinguishes this stack from the same item's plain form
- */
-public record StackKey(ItemId item, String variant) {
+/** A stack kind, with component equality supplied by its immutable input value. */
+public record StackKey(ItemId item, Variant variant) {
 
-    public StackKey {
-        if (item == null) {
-            throw new IllegalArgumentException("item must not be null");
+    /** Description is for display only; implementations own equality and hashing. */
+    public interface Variant {
+        boolean isPlain();
+        String description();
+    }
+
+    private record NamedVariant(String description) implements Variant {
+        private NamedVariant {
+            if (description == null) {
+                throw new IllegalArgumentException("variant must not be null");
+            }
         }
-        if (variant == null) {
-            throw new IllegalArgumentException("variant must not be null; use \"\" for plain");
+
+        @Override
+        public boolean isPlain() {
+            return description.isEmpty();
         }
     }
 
-    /** The plain form of an item, with nothing on it. */
+    public StackKey {
+        if (item == null || variant == null) {
+            throw new IllegalArgumentException("a stack key needs an item and immutable variant");
+        }
+    }
+
+    /** An explicitly named variant in a game-independent model input. */
+    public StackKey(ItemId item, String variant) {
+        this(item, new NamedVariant(variant));
+    }
+
     public static StackKey of(ItemId item) {
         return new StackKey(item, "");
     }
@@ -37,11 +42,12 @@ public record StackKey(ItemId item, String variant) {
     }
 
     public boolean isPlain() {
-        return variant.isEmpty();
+        return variant.isPlain();
     }
 
+    /** A description, never a grouping or observation identity. */
     @Override
     public String toString() {
-        return variant.isEmpty() ? item.toString() : item + "[" + variant + "]";
+        return isPlain() ? item.toString() : item + "[" + variant.description() + "]";
     }
 }

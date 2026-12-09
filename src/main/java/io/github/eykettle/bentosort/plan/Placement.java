@@ -83,7 +83,7 @@ public final class Placement {
                 needed++;
             }
             if (spilled) {
-                unplaced.add(groups.get(index).key());
+                unplaced.add(groups.get(index).label());
             }
         }
         return new Placement(layout, contents, unplaced, needed);
@@ -122,7 +122,7 @@ public final class Placement {
         return unplacedGroups.isEmpty();
     }
 
-    /** Keys of the groups that found no room, in the order they were skipped. */
+    /** Diagnostic labels of groups that found no room, in placement order. */
     public List<String> unplacedGroups() {
         return unplacedGroups;
     }

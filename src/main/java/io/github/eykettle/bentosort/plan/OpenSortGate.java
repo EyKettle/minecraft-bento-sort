@@ -13,7 +13,7 @@ package io.github.eykettle.bentosort.plan;
  * something out and puts it back has not asked for the chest to be rearranged again;
  * re-sorting on every change would make the container move under their hand.
  */
-public final class OpenSortGate {
+public final class OpenSortGate<F> {
 
     /** What the gate wants the caller to do this tick. */
     public enum Step {
@@ -29,7 +29,7 @@ public final class OpenSortGate {
     }
 
     /** The container as it was on the last observation, or null before the first. */
-    private String lastSeen;
+    private F lastSeen;
 
     /** How many observations in a row have read the same, the latest included. */
     private int steadyReads;
@@ -40,11 +40,11 @@ public final class OpenSortGate {
     /**
      * Offers the container's current appearance and asks what to do.
      *
-     * @param fingerprint what the container holds now, as text
+     * @param fingerprint an immutable value of the observed contents
      * @param settledAfter how many observations in a row that read the same count as
      *                     arrived; one means the first look is enough
      */
-    public Step advance(String fingerprint, int settledAfter) {
+    public Step advance(F fingerprint, int settledAfter) {
         if (spent) {
             return Step.SPENT;
         }

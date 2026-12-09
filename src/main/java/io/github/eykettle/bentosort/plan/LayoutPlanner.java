@@ -26,9 +26,9 @@ import java.util.Set;
  * that fits is the layout. No level folds only part of the container, so a player
  * who reads one box correctly reads the next box the same way.
  *
- * <p>Order inside and across groups follows the family order, so two containers
- * holding the same items lay out identically and a player's memory of one
- * transfers to the other.
+ * <p>Family and registry-item order is shared across containers. Component equality
+ * supplies no order, so variants of the same item keep their input order rather
+ * than deriving a rank from diagnostic text.
  */
 public final class LayoutPlanner {
 
@@ -211,16 +211,16 @@ public final class LayoutPlanner {
         }
         resolved.sort(Comparator
                 .comparingInt((Resolved r) -> order.indexOf(r.family()))
-                .thenComparing(Resolved::group)
-                .thenComparing(r -> r.item().stack().toString()));
+                .thenComparing(r -> r.group().orderKey())
+                .thenComparing(r -> r.item().item().toString()));
 
-        Map<String, List<ItemStackSpec>> grouped = new LinkedHashMap<>();
+        Map<GroupKey, List<ItemStackSpec>> grouped = new LinkedHashMap<>();
         for (Resolved r : resolved) {
             grouped.computeIfAbsent(r.group(), key -> new ArrayList<>()).add(r.item());
         }
         List<StackGroup> groups = new ArrayList<>(grouped.size());
         grouped.forEach((key, items) -> groups.add(
-                new StackGroup(key, familyOf(items.getFirst().item()), items)));
+                new StackGroup(key.label(), familyOf(items.getFirst().item()), items)));
         return List.copyOf(groups);
     }
 
@@ -239,17 +239,17 @@ public final class LayoutPlanner {
      * a tag says what a player organised the item into, a page says what the game calls
      * it, and a family is only the name it happens to start with.
      */
-    public Optional<String> groupKeyOf(StackKey stack, CompressionLevel level) {
+    public Optional<GroupKey> groupKeyOf(StackKey stack, CompressionLevel level) {
         return families.resolve(stack.item()).map(family -> groupKeyAt(stack, family, level));
     }
 
-    private String groupKeyAt(StackKey stack, FamilyId family, CompressionLevel level) {
+    private GroupKey groupKeyAt(StackKey stack, FamilyId family, CompressionLevel level) {
         return switch (level) {
-            case SEPARATE -> stack.toString();
-            case FAMILY -> family.toString();
-            case TAG_GROUP -> tagGroupOf(stack.item())
+            case SEPARATE -> GroupKey.stack(stack);
+            case FAMILY -> GroupKey.shared(family.toString());
+            case TAG_GROUP -> GroupKey.shared(tagGroupOf(stack.item())
                     .or(() -> pageGroupOf(stack.item()))
-                    .orElse(family.toString());
+                    .orElse(family.toString()));
         };
     }
 
@@ -271,5 +271,5 @@ public final class LayoutPlanner {
 
     private record Grouping(CompressionLevel level, List<StackGroup> groups) {}
 
-    private record Resolved(ItemStackSpec item, FamilyId family, String group) {}
+    private record Resolved(ItemStackSpec item, FamilyId family, GroupKey group) {}
 }

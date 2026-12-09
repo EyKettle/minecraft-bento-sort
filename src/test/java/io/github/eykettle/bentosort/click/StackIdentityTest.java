@@ -51,8 +51,8 @@ class StackIdentityTest {
             walk.apply(click);
         }
         assertTrue(walk.matches(target));
-        assertEquals("damage=10", walk.itemAt(0).variant());
-        assertEquals("damage=200", walk.itemAt(1).variant());
+        assertEquals(stack("damage=10", 1).item(), walk.itemAt(0));
+        assertEquals(stack("damage=200", 1).item(), walk.itemAt(1));
     }
 
     @Test

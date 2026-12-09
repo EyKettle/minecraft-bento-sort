@@ -20,6 +20,8 @@ public final class MenuTypes {
     private MenuTypes() {
     }
 
+    private static final String VANILLA_PREFIX = "minecraft:";
+
     /** Menus a player puts things away in. */
     private static final Set<String> STORAGE = Set.of(
             "generic_9x1", "generic_9x2", "generic_9x3", "generic_9x4", "generic_9x5",
@@ -37,15 +39,12 @@ public final class MenuTypes {
      */
     private static final Set<String> KNOWN = union();
 
-    /**
-     * What the menu registered under this name is.
-     *
-     * @param path the registry path, or an empty string for a menu that names no type
-     */
-    public static MenuKind kindOf(String path) {
-        if (path.isEmpty()) {
-            return MenuKind.OWN_INVENTORY;
+    /** What the menu's complete registered ID identifies; absence is unknown. */
+    public static MenuKind kindOf(String registeredId) {
+        if (!registeredId.startsWith(VANILLA_PREFIX)) {
+            return MenuKind.UNKNOWN;
         }
+        String path = registeredId.substring(VANILLA_PREFIX.length());
         if (STORAGE.contains(path)) {
             return MenuKind.STORAGE;
         }

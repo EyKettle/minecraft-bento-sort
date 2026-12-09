@@ -13,10 +13,9 @@ import java.util.TreeSet;
  * The grid a rectangle of menu slots forms, read off where the screen draws them.
  *
  * <p>Slots are grouped into columns by {@code x} and into rows by {@code y}, and
- * the grid is the rectangle those two sets span. A menu whose slots do not fill
- * that rectangle — a furnace with its fuel beside the input, a hopper, a crafting
- * table with an output cell — has no grid: {@link #of} returns empty and the
- * caller must decline rather than guess a shape the player never saw.
+ * the grid is the rectangle those two sets span. When the supplied slots do not
+ * fill it, {@link #of} returns empty; the caller declines rather than guessing a
+ * shape the player never saw.
  *
  * <p>Only alignment is read. A screen that spaces its slots further apart than
  * sixteen pixels still produces the same grid.
@@ -26,11 +25,14 @@ public final class SlotGrid {
     private final int width;
     private final int height;
     private final int[] menuIndexByCell;
+    private final Map<Integer, Integer> cellByMenuIndex;
 
-    private SlotGrid(int width, int height, int[] menuIndexByCell) {
+    private SlotGrid(int width, int height, int[] menuIndexByCell,
+            Map<Integer, Integer> cellByMenuIndex) {
         this.width = width;
         this.height = height;
         this.menuIndexByCell = menuIndexByCell;
+        this.cellByMenuIndex = Map.copyOf(cellByMenuIndex);
     }
 
     /**
@@ -58,11 +60,11 @@ public final class SlotGrid {
         Map<Integer, Integer> rowIndex = indexByValue(rows);
         int[] menuIndexByCell = new int[width * height];
         Arrays.fill(menuIndexByCell, -1);
+        Map<Integer, Integer> cellByMenuIndex = new HashMap<>();
         for (PlacedSlot slot : slots) {
             int cell = rowIndex.get(slot.y()) * width + columnIndex.get(slot.x());
-            if (menuIndexByCell[cell] != -1) {
-                // Two slots drawn on the same pixel: the screen overlaps them and
-                // any mapping chosen here would be a guess.
+            if (menuIndexByCell[cell] != -1
+                    || cellByMenuIndex.putIfAbsent(slot.menuIndex(), cell) != null) {
                 return Optional.empty();
             }
             menuIndexByCell[cell] = slot.menuIndex();
@@ -72,7 +74,7 @@ public final class SlotGrid {
                 return Optional.empty();
             }
         }
-        return Optional.of(new SlotGrid(width, height, menuIndexByCell));
+        return Optional.of(new SlotGrid(width, height, menuIndexByCell, cellByMenuIndex));
     }
 
     private static Map<Integer, Integer> indexByValue(TreeSet<Integer> ordered) {
@@ -107,6 +109,11 @@ public final class SlotGrid {
 
     public int menuIndexAt(int column, int row) {
         return menuIndexAt(shape().indexOf(column, row));
+    }
+
+    /** The grid cell of a menu slot, or -1 when it is outside this grid. */
+    public int cellIndexOf(int menuIndex) {
+        return cellByMenuIndex.getOrDefault(menuIndex, -1);
     }
 
     /** Every menu index in grid order, top-left first, row by row. */

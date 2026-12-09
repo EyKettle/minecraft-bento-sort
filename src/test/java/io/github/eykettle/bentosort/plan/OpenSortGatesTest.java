@@ -4,65 +4,91 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
 
-/**
- * Which container a gate belongs to.
- *
- * <p>The failure being ruled out is a gate that is replaced by something other than the
- * menu changing. A player with a chest open who picks a stack up and puts it back is
- * looking at the same chest; if that replaced the gate, the chest would be sorted again
- * after every click they make — under their hand, on an action they did not ask to have
- * rearranged.
- */
 class OpenSortGatesTest {
 
-    @Test
-    void theSameMenuKeepsItsGate() {
-        OpenSortGates gates = new OpenSortGates();
-        gates.advance(7, "a", 1);
-
-        assertEquals(OpenSortGate.Step.SPENT, gates.advance(7, "a", 1),
-                "the same menu that was sorted must not be sorted again");
+    private static Optional<String> observe(OpenSortGates gates, Object menu,
+            String fingerprint, int settledAfter) {
+        return gates.observe(menu,
+                () -> Optional.of(new OpenSortGates.Observation<>(fingerprint, fingerprint)),
+                settledAfter);
     }
 
     @Test
-    void anotherMenuGetsItsOwnGate() {
+    void theSameMenuIsReadOnlyUntilItsOpeningIsConsumed() {
         OpenSortGates gates = new OpenSortGates();
-        gates.advance(7, "a", 1);
+        Object menu = new Object();
+        AtomicInteger reads = new AtomicInteger();
+        Supplier<Optional<OpenSortGates.Observation<String>>> read = () -> {
+            reads.incrementAndGet();
+            return Optional.of(new OpenSortGates.Observation<>("contents", "area"));
+        };
+        assertTrue(gates.observe(menu, read, 2).isEmpty());
+        assertEquals(Optional.of("area"), gates.observe(menu, read, 2));
+        for (int tick = 0; tick < 20; tick++) {
+            assertTrue(gates.observe(menu, read, 2).isEmpty());
+        }
+        assertEquals(2, reads.get());
+    }
 
-        assertEquals(OpenSortGate.Step.SORT, gates.advance(8, "a", 1),
-                "a second container has not been sorted, whatever the first one did");
-        assertTrue(gates.hasFired());
+    @Test
+    void anotherMenuGetsAnObservationEvenWhenItsProtocolIdWasReused() {
+        record Menu(int protocolId) { }
+        Menu first = new Menu(7);
+        Menu next = new Menu(7);
+        assertEquals(first, next);
+        OpenSortGates gates = new OpenSortGates();
+        assertEquals(Optional.of("first"), observe(gates, first, "first", 1));
+        assertEquals(Optional.of("next"), observe(gates, next, "next", 1));
+        assertTrue(gates.isSpent());
     }
 
     @Test
     void workingInsideOneMenuDoesNotRearmIt() {
         OpenSortGates gates = new OpenSortGates();
-        assertEquals(OpenSortGate.Step.SORT, gates.advance(7, "a", 1));
-        // The player takes a stack out, holds it, and puts it back. The fingerprint moves
-        // with every one of those, and none of them is a reason to sort again.
-        assertEquals(OpenSortGate.Step.SPENT, gates.advance(7, "b", 1));
-        assertEquals(OpenSortGate.Step.SPENT, gates.advance(7, "", 1));
-        assertEquals(OpenSortGate.Step.SPENT, gates.advance(7, "b", 1));
+        Object menu = new Object();
+        assertEquals(Optional.of("a"), observe(gates, menu, "a", 1));
+        assertTrue(gates.observe(menu, () -> {
+            throw new AssertionError("a spent opening must not read new slot or cursor contents");
+        }, 1).isEmpty());
     }
 
     @Test
     void forgettingMakesTheNextLookANewOpen() {
         OpenSortGates gates = new OpenSortGates();
-        gates.advance(7, "a", 1);
+        Object menu = new Object();
+        observe(gates, menu, "a", 1);
         gates.forget();
-
-        assertFalse(gates.hasFired());
-        assertEquals(OpenSortGate.Step.SORT, gates.advance(7, "a", 1),
-                "a menu opened again is a new open, even when it is the same id");
+        assertFalse(gates.isSpent());
+        assertEquals(Optional.of("a"), observe(gates, menu, "a", 1));
     }
 
     @Test
-    void oneMenuStillWaitsForItsContents() {
+    void aMenuWithoutEligibleWorkIsConsumedWithoutRepeatedReads() {
         OpenSortGates gates = new OpenSortGates();
+        Object menu = new Object();
+        AtomicInteger reads = new AtomicInteger();
+        for (int tick = 0; tick < 20; tick++) {
+            assertTrue(gates.observe(menu, () -> {
+                reads.incrementAndGet();
+                return Optional.empty();
+            }, 2).isEmpty());
+        }
+        assertEquals(1, reads.get());
+        assertTrue(gates.isSpent());
+    }
 
-        assertEquals(OpenSortGate.Step.WAIT, gates.advance(7, "", 2));
-        assertEquals(OpenSortGate.Step.SORT, gates.advance(7, "", 2));
+    @Test
+    void oneMenuStillWaitsForItsContentsAndReturnsTheLatestObservedValue() {
+        OpenSortGates gates = new OpenSortGates();
+        Object menu = new Object();
+        assertTrue(observe(gates, menu, "", 2).isEmpty());
+        assertTrue(observe(gates, menu, "arrived", 2).isEmpty());
+        assertEquals(Optional.of("current-area"), gates.observe(menu,
+                () -> Optional.of(new OpenSortGates.Observation<>("arrived", "current-area")), 2));
     }
 }

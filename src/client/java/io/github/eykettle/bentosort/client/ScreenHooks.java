@@ -5,13 +5,11 @@ import io.github.eykettle.bentosort.click.ClickButton;
 import io.github.eykettle.bentosort.click.ClickPacer;
 import io.github.eykettle.bentosort.family.StackKey;
 import io.github.eykettle.bentosort.plan.FrozenCells;
-import io.github.eykettle.bentosort.plan.OpenSortGate;
 import io.github.eykettle.bentosort.plan.OpenSortGates;
 import io.github.eykettle.bentosort.plan.SlotTarget;
 import io.github.eykettle.bentosort.plan.SortMessages;
 import io.github.eykettle.bentosort.plan.SortRequest;
 import io.github.eykettle.bentosort.plan.SortRun;
-import io.github.eykettle.bentosort.slots.MenuKind;
 import io.github.eykettle.bentosort.slots.MenuSlots;
 import io.github.eykettle.bentosort.slots.OpenedMenu;
 import io.github.eykettle.bentosort.slots.OwnedSlot;
@@ -99,10 +97,6 @@ final class ScreenHooks {
             }
             Notice panelNotice = new Notice();
             notice = panelNotice;
-            // One gate per screen. The gate remembers that it already sorted this
-            // container, and a field shared across screens would carry that memory into
-            // the next chest, which would then never be sorted at all.
-            openGates.forget();
             reportStartUpProblems(panelNotice);
             ScreenEvents.afterForeground(screen).register(
                     (drawn, graphics, mouseX, mouseY, tickDelta) ->
@@ -221,7 +215,7 @@ final class ScreenHooks {
         SortableArea sortable = chosen.get();
         area = sortable;
         List<SlotTarget.SlotState> cells = MenuReader.contents(sortable, menu);
-        int hoveredCell = HoveredSlot.cellOf(sortable.slots(), HoveredSlot.hoveredOf(screen));
+        int hoveredCell = HoveredSlot.cellOf(sortable.grid(), HoveredSlot.hoveredOf(screen));
         boolean cursorBusy = !menu.getCarried().isEmpty();
 
         SortRequest request = SortRequest.press(sortable, hoveredCell, !strip);
@@ -385,28 +379,17 @@ final class ScreenHooks {
             openGates.forget();
             return;
         }
-        OpenedMenu opened = MenuSlots.read(screen.getMenu(), client.player);
-        if (opened.kind() == MenuKind.OWN_INVENTORY) {
+        AbstractContainerMenu menu = screen.getMenu();
+        if (client.player == null || client.player.containerMenu != menu) {
             openGates.forget();
             return;
         }
-        Optional<SortableArea> chosen =
-                SortRequest.areaOf(SortRequest.aim(opened, -1,
-                        ModConfig.settings().sortUnknownMenus()));
-        if (chosen.isEmpty()) {
-            openGates.forget();
-            return;
-        }
-        // The gate belongs to this menu, not to the cursor. A player who picks a stack up
-        // and puts it back is still looking at the same container they already had
-        // sorted; forgetting that on every cursor move would sort the chest again after
-        // every click they make, which is a rearrange they did not ask for on every
-        // action they did.
-        OpenSortGate.Step step = openGates.advance(
-                screen.getMenu().containerId, fingerprint(screen.getMenu()), OPEN_SETTLE_TICKS);
-        if (step == OpenSortGate.Step.SORT) {
-            start(client, screen, SortRequest.onOpen(chosen.get()), chosen.get());
-        }
+        openGates.observe(menu, () -> {
+            OpenedMenu opened = MenuSlots.read(menu, client.player);
+            return SortableArea.externalStorage(opened, ModConfig.settings().sortUnknownMenus())
+                    .map(sortable -> new OpenSortGates.Observation<>(fingerprint(menu), sortable));
+        }, OPEN_SETTLE_TICKS).ifPresent(sortable ->
+                start(client, screen, SortRequest.onOpen(sortable), sortable));
     }
 
     /**

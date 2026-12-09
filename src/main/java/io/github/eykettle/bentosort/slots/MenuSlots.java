@@ -28,15 +28,18 @@ public final class MenuSlots {
             slots.add(new OwnedSlot(slot.index, slot.x, slot.y, owner,
                     slot.getContainerSlot(), slot.mayPlace(ItemStack.EMPTY)));
         }
-        return new OpenedMenu(kindOf(menu), slots, owners.getOrDefault(inventory, -1));
+        return new OpenedMenu(kindOf(menu, player), slots, owners.getOrDefault(inventory, -1));
     }
 
-    private static MenuKind kindOf(AbstractContainerMenu menu) {
+    private static MenuKind kindOf(AbstractContainerMenu menu, Player player) {
+        if (menu == player.inventoryMenu) {
+            return MenuKind.OWN_INVENTORY;
+        }
         try {
             Identifier id = BuiltInRegistries.MENU.getKey(menu.getType());
-            return MenuTypes.kindOf(id == null ? "" : id.getPath());
+            return MenuTypes.kindOf(id == null ? "" : id.toString());
         } catch (UnsupportedOperationException noMenuType) {
-            return MenuKind.OWN_INVENTORY;
+            return MenuKind.UNKNOWN;
         }
     }
 }

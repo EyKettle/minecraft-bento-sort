@@ -43,7 +43,7 @@ class OpenSortGateTest {
         assertEquals(OpenSortGate.Step.SPENT, gate.advance("a", 1));
         assertEquals(OpenSortGate.Step.SPENT, gate.advance("b", 1),
                 "the player moving something afterwards does not ask for another sort");
-        assertTrue(gate.hasFired());
+        assertTrue(gate.isSpent());
     }
 
     @Test
@@ -60,7 +60,7 @@ class OpenSortGateTest {
 
     @Test
     void aGateStartsUnsorted() {
-        assertFalse(new OpenSortGate().hasFired());
+        assertFalse(new OpenSortGate().isSpent());
     }
 
     @Test

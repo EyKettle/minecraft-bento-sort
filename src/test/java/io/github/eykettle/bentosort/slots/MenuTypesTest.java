@@ -45,21 +45,29 @@ class MenuTypesTest {
 
     @Test
     void aChestIsStorage() {
-        assertEquals(MenuKind.STORAGE, MenuTypes.kindOf("generic_9x6"));
-        assertEquals(MenuKind.STORAGE, MenuTypes.kindOf("shulker_box"));
-        assertEquals(MenuKind.STORAGE, MenuTypes.kindOf("hopper"));
+        assertEquals(MenuKind.STORAGE, MenuTypes.kindOf("minecraft:generic_9x6"));
+        assertEquals(MenuKind.STORAGE, MenuTypes.kindOf("minecraft:shulker_box"));
+        assertEquals(MenuKind.STORAGE, MenuTypes.kindOf("minecraft:hopper"));
     }
 
     @Test
     void aCraftingTableIsNotStorageEvenThoughItsGridIsARectangle() {
-        assertEquals(MenuKind.CRAFTING, MenuTypes.kindOf("crafting"));
-        assertEquals(MenuKind.CRAFTING, MenuTypes.kindOf("furnace"));
-        assertEquals(MenuKind.CRAFTING, MenuTypes.kindOf("anvil"));
+        assertEquals(MenuKind.CRAFTING, MenuTypes.kindOf("minecraft:crafting"));
+        assertEquals(MenuKind.CRAFTING, MenuTypes.kindOf("minecraft:furnace"));
+        assertEquals(MenuKind.CRAFTING, MenuTypes.kindOf("minecraft:anvil"));
     }
 
     @Test
-    void aMenuThatNamesNoTypeIsThePlayersOwn() {
-        assertEquals(MenuKind.OWN_INVENTORY, MenuTypes.kindOf(""));
+    void anAbsentTypeDoesNotIdentifyThePlayersOwnMenu() {
+        assertEquals(MenuKind.UNKNOWN, MenuTypes.kindOf(""));
+        assertEquals(MenuKind.UNKNOWN, MenuTypes.kindOf("generic_9x3"));
+    }
+
+    @Test
+    void anotherNamespaceCannotBorrowAnyVanillaPath() {
+        for (String path : MenuTypes.known()) {
+            assertEquals(MenuKind.UNKNOWN, MenuTypes.kindOf("example:" + path));
+        }
     }
 
     @Test

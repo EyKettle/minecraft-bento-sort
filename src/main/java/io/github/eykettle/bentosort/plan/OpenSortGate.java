@@ -24,7 +24,7 @@ public final class OpenSortGate {
         /** The container has settled and has not been sorted yet: sort it now. */
         SORT,
 
-        /** This screen was already sorted; there is nothing left to do. */
+        /** This opening's work is consumed; there is nothing left to do. */
         SPENT,
     }
 
@@ -34,8 +34,8 @@ public final class OpenSortGate {
     /** How many observations in a row have read the same, the latest included. */
     private int steadyReads;
 
-    /** Whether this screen has already been sorted. */
-    private boolean fired;
+    /** Whether this opening's work has already been consumed. */
+    private boolean spent;
 
     /**
      * Offers the container's current appearance and asks what to do.
@@ -45,7 +45,7 @@ public final class OpenSortGate {
      *                     arrived; one means the first look is enough
      */
     public Step advance(String fingerprint, int settledAfter) {
-        if (fired) {
+        if (spent) {
             return Step.SPENT;
         }
         if (fingerprint == null) {
@@ -63,12 +63,16 @@ public final class OpenSortGate {
         if (steadyReads < settledAfter) {
             return Step.WAIT;
         }
-        fired = true;
+        spent = true;
         return Step.SORT;
     }
 
-    /** Whether this screen has already been sorted. */
-    public boolean hasFired() {
-        return fired;
+    /** Consumes an opening that has no eligible work. */
+    public void spend() {
+        spent = true;
+    }
+
+    public boolean isSpent() {
+        return spent;
     }
 }

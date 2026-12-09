@@ -63,8 +63,8 @@ class SortRunTest {
     }
 
     private static Click firstClick(SortRun.Start start) {
-        return assertInstanceOf(SortRun.Outcome.Send.class,
-                assertInstanceOf(SortRun.Start.Started.class, start).first()).click();
+        SortRun run = assertInstanceOf(SortRun.Start.Started.class, start).run();
+        return assertInstanceOf(SortRun.Outcome.Send.class, run.step(1, true, true)).click();
     }
 
     @Test

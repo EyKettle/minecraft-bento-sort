@@ -35,7 +35,7 @@ public final class SortRun {
         record Notice(SortMessages.Message message) implements Outcome {
         }
 
-        /** Send this click, then ask again once the container has settled. */
+        /** Send this click under the dispatcher's selected pace. */
         record Send(Click click) implements Outcome {
         }
 
@@ -46,30 +46,22 @@ public final class SortRun {
         /**
          * Nothing to do this tick; ask again on the next one.
          *
-         * <p>Distinct from a finished run and from a cancelled one. A pace that waits
-         * for the container to settle spends most of its ticks here, and a run that
-         * reported those ticks as cancellations would abandon itself on its first
-         * click.
+         * <p>The dispatcher decides when its next tick permits another send; this
+         * outcome does not mean the run has finished or been cancelled.
          */
         record Idle() implements Outcome {
         }
     }
 
-    /**
-     * What a press came to: a line of text, or a run already holding its first step.
-     *
-     * <p>The run is handed back rather than the first step alone, because a step on
-     * its own leaves the caller unable to ask for the second. A press that produced
-     * clicks and then lost the run would move a container halfway and stop.
-     */
+    /** What a press came to: a line of text, or a run awaiting dispatch. */
     public sealed interface Start {
 
         /** The press did nothing; draw this line. */
         record Stopped(SortMessages.Message message) implements Start {
         }
 
-        /** The press has clicks to send; ask the run for them. */
-        record Started(SortRun run, Outcome first) implements Start {
+        /** The press has clicks to send at the dispatcher's pace. */
+        record Started(SortRun run) implements Start {
         }
     }
 
@@ -147,8 +139,7 @@ public final class SortRun {
             return new Start.Stopped(message.get());
         }
         List<Click> clicks = toAreaClicks(((SortDecision.Clicks) decision).clicks(), stripCells);
-        SortRun run = new SortRun(ClickSession.of(containerId, clicks), pace);
-        return new Start.Started(run, run.step(containerId, true, true));
+        return new Start.Started(new SortRun(ClickSession.of(containerId, clicks), pace));
     }
 
     /** Rewrites clicks addressed at a strip's own cells as clicks at the area's cells. */
@@ -164,12 +155,8 @@ public final class SortRun {
     }
 
     /** Asks a running sort for its next step. */
-    public Outcome step(int containerId, boolean screenOpen, boolean settled) {
-        // An instant run does not wait to be told the container caught up: the client
-        // already applied every click to its own copy of the menu as it sent it, so
-        // the sequence it is walking is the one the server will walk too.
-        boolean caughtUp = pace == ClickPace.INSTANT || settled;
-        ClickSession.Step step = session.advance(containerId, screenOpen, caughtUp);
+    public Outcome step(int containerId, boolean screenOpen, boolean sendAllowed) {
+        ClickSession.Step step = session.advance(containerId, screenOpen, sendAllowed);
         if (step instanceof ClickSession.Step.Send send) {
             return new Outcome.Send(send.click());
         }

@@ -14,23 +14,20 @@ import java.util.List;
  * that no longer exist, and finishing them would scramble whatever the player is
  * looking at now.
  *
- * <p>The session also holds the plan back until the game has caught up with the
- * previous click. The server applies a click and reports the new contents on its own
- * schedule; sending the next click before that report arrives makes the server judge
- * it against the contents from before, and a stack the plan expects on the cursor
- * turns out not to be there. So the caller asks for a step as often as it likes, and
- * only a settled container earns one.
+ * <p>The caller supplies send permission from its dispatch schedule. A local
+ * prediction is not an acknowledgement, and this queue does not infer readiness
+ * from the menu's contents.
  */
 public final class ClickSession {
 
     /** What the caller should do now. */
     public sealed interface Step {
 
-        /** Send this click, then wait for the container to settle again. */
+        /** Send this click under the caller's dispatch schedule. */
         record Send(Click click) implements Step {
         }
 
-        /** The previous click has not landed yet; ask again after the next tick. */
+        /** The dispatch schedule permits no send; ask again after the next tick. */
         record Wait() implements Step {
         }
 
@@ -65,9 +62,9 @@ public final class ClickSession {
      *
      * @param currentContainerId the id of the menu the player has open now
      * @param screenOpen         whether the container screen is still up
-     * @param settled            whether the last click's result has arrived
+     * @param sendAllowed        whether the dispatch schedule permits another click
      */
-    public Step advance(int currentContainerId, boolean screenOpen, boolean settled) {
+    public Step advance(int currentContainerId, boolean screenOpen, boolean sendAllowed) {
         if (!screenOpen) {
             return new Step.Abandoned("the container screen closed");
         }
@@ -77,7 +74,7 @@ public final class ClickSession {
         if (next >= pending.size()) {
             return new Step.Done();
         }
-        if (!settled) {
+        if (!sendAllowed) {
             return new Step.Wait();
         }
         return new Step.Send(pending.get(next++));

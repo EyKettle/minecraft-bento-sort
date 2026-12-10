@@ -1,6 +1,7 @@
 package io.github.eykettle.bentosort.click;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.eykettle.bentosort.family.FamilyId;
@@ -51,8 +52,9 @@ class EveryChestReachesItsLayoutTest {
         for (int trial = 0; trial < TRIALS; trial++) {
             List<SlotTarget.SlotState> cells = randomChest(random);
             LayoutSettings settings = settingsFor(random.nextInt(10) + 1);
-            LayoutPlanner.Result result =
-                    settings.plannerFor(chest).arrange(ContainerContents.of(cells, SIXTY_FOUR));
+            LayoutPlanner.Result.Layout result =
+                    assertInstanceOf(LayoutPlanner.Result.Layout.class,
+                            settings.plannerFor(chest).arrange(ContainerContents.of(cells, SIXTY_FOUR)));
 
             if (!result.placement().fits()) {
                 overflowed++;

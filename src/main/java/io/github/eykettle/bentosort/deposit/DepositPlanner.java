@@ -10,7 +10,6 @@ import io.github.eykettle.bentosort.plan.LayoutSettings;
 import io.github.eykettle.bentosort.plan.SlotTarget.SlotState;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -48,14 +47,16 @@ public final class DepositPlanner {
         }
         var planner = storage.settings().plannerFor(storage.shape()).withFrozen(storage.frozen());
         var contents = ContainerContents.of(storage.cells(), storage.frozen(), storage.stackLimits()::get);
+        var facts = planner.beginOperation();
+        if (!facts.unresolvedIn(contents).isEmpty()) {
+            return Optional.empty();
+        }
         // An arrival cannot promote the container to a tighter grouping.
-        var level = planner.fittingLevel(contents).orElse(planner.compact().startingLevel());
-        Optional<GroupKey> group = planner.groupKeyOf(incoming, level);
+        var level = planner.fittingLevel(contents, facts).orElse(planner.compact().startingLevel());
+        Optional<GroupKey> group = facts.groupKeyOf(incoming, level);
         if (group.isEmpty()) {
             return Optional.empty();
         }
-        Map<StackKey, Optional<GroupKey>> groups = new HashMap<>();
-        groups.put(incoming, group);
         List<Integer> refills = new ArrayList<>();
         List<Integer> sameGroupRoom = new ArrayList<>();
         List<Integer> claimedColumns = new ArrayList<>();
@@ -65,8 +66,7 @@ public final class DepositPlanner {
                     .filter(SlotState::isOccupied).map(SlotState::item).toList();
             if (held.isEmpty()) {
                 vacant.add(region);
-            } else if (held.stream().allMatch(key -> group.equals(groups.computeIfAbsent(key,
-                    stack -> planner.groupKeyOf(stack, level))))) {
+            } else if (held.stream().allMatch(key -> group.equals(facts.groupKeyOf(key, level)))) {
                 claimedColumns.add(region.column());
                 for (int cell : region.cellIndices()) {
                     SlotState state = storage.cells().get(cell);

@@ -1,6 +1,7 @@
 package io.github.eykettle.bentosort.config;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.eykettle.bentosort.family.FamilyId;
@@ -9,6 +10,7 @@ import io.github.eykettle.bentosort.layout.ContainerShape;
 import io.github.eykettle.bentosort.plan.CompactMode;
 import io.github.eykettle.bentosort.plan.ItemGroups;
 import io.github.eykettle.bentosort.plan.ItemStackSpec;
+import io.github.eykettle.bentosort.plan.LayoutPlanner;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -38,8 +40,9 @@ class FamilyPatternsTest {
         ItemId white = ItemId.parse("white_banner");
         ItemId black = ItemId.parse("black_banner");
         assertEquals(FamilyId.of("first"), settings.families().resolve(white).orElseThrow());
-        var placement = settings.plannerFor(new ContainerShape(3, 2)).arrange(List.of(
-                ItemStackSpec.of(white, 1, 16), ItemStackSpec.of(black, 1, 16))).placement();
+        var placement = assertInstanceOf(LayoutPlanner.Result.Layout.class,
+                settings.plannerFor(new ContainerShape(3, 2)).arrange(List.of(
+                        ItemStackSpec.of(white, 1, 16), ItemStackSpec.of(black, 1, 16)))).placement();
         assertTrue(placement.fits());
         assertEquals(1, placement.occupiedRegionCount());
         assertEquals(2, placement.contents().getFirst().fills().size());

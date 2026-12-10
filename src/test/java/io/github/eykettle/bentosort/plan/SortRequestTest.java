@@ -173,7 +173,7 @@ class SortRequestTest {
             contents.add(ItemStackSpec.of(ItemId.parse(item), SIXTY_FOUR, SIXTY_FOUR));
         }
         List<StackGroup> groups = settings.plannerFor(new ContainerShape(9, 3))
-                .group(contents, CompressionLevel.TAG_GROUP);
+                .group(contents, CompressionLevel.TAG_GROUP).orElseThrow();
         List<StackKey> keys = new ArrayList<>();
         for (StackGroup group : groups) {
             keys.add(group.items().getFirst().stack());
@@ -188,7 +188,7 @@ class SortRequestTest {
         List<StackGroup> groups = settings.plannerFor(new ContainerShape(9, 3)).group(
                 List.of(ItemStackSpec.of(ItemId.parse("minecraft:grass_block"), 64, 64),
                         ItemStackSpec.of(ItemId.parse("minecraft:dirt"), 64, 64)),
-                CompressionLevel.TAG_GROUP);
+                CompressionLevel.TAG_GROUP).orElseThrow();
         assertEquals(1, groups.size(), "one page, one group");
         assertEquals(2, groups.getFirst().itemTypeCount());
     }
@@ -200,7 +200,7 @@ class SortRequestTest {
         List<StackGroup> groups = settings.plannerFor(new ContainerShape(9, 3)).group(
                 List.of(ItemStackSpec.of(ItemId.parse("minecraft:grass_block"), 64, 64),
                         ItemStackSpec.of(ItemId.parse("minecraft:dirt"), 64, 64)),
-                CompressionLevel.TAG_GROUP);
+                CompressionLevel.TAG_GROUP).orElseThrow();
         assertEquals(1, groups.size());
     }
 
@@ -210,7 +210,7 @@ class SortRequestTest {
         List<StackGroup> groups = settings.plannerFor(new ContainerShape(9, 3)).group(
                 List.of(ItemStackSpec.of(ItemId.parse("minecraft:grass_block"), 64, 64),
                         ItemStackSpec.of(ItemId.parse("minecraft:dirt"), 64, 64)),
-                CompressionLevel.TAG_GROUP);
+                CompressionLevel.TAG_GROUP).orElseThrow();
         assertEquals(2, groups.size(), "two families, two groups");
     }
 
@@ -232,7 +232,7 @@ class SortRequestTest {
         List<StackGroup> groups = settings.plannerFor(new ContainerShape(9, 3)).group(
                 List.of(ItemStackSpec.of(ItemId.parse("minecraft:grass_block"), 64, 64),
                         ItemStackSpec.of(ItemId.parse("minecraft:dirt"), 64, 64)),
-                CompressionLevel.TAG_GROUP);
+                CompressionLevel.TAG_GROUP).orElseThrow();
         assertEquals(2, groups.size(), "the tag names one item, the page is not reached for it");
     }
 
@@ -244,8 +244,8 @@ class SortRequestTest {
         List<ItemStackSpec> contents = List.of(
                 ItemStackSpec.of(ItemId.parse("minecraft:grass_block"), 64, 64),
                 ItemStackSpec.of(ItemId.parse("minecraft:dirt"), 64, 64));
-        assertEquals(2, planner.group(contents, CompressionLevel.SEPARATE).size());
-        assertEquals(2, planner.group(contents, CompressionLevel.FAMILY).size());
-        assertEquals(1, planner.group(contents, CompressionLevel.TAG_GROUP).size());
+        assertEquals(2, planner.group(contents, CompressionLevel.SEPARATE).orElseThrow().size());
+        assertEquals(2, planner.group(contents, CompressionLevel.FAMILY).orElseThrow().size());
+        assertEquals(1, planner.group(contents, CompressionLevel.TAG_GROUP).orElseThrow().size());
     }
 }

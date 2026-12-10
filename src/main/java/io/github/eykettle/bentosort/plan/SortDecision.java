@@ -4,23 +4,19 @@ import io.github.eykettle.bentosort.click.Click;
 import io.github.eykettle.bentosort.click.ClickPlanner;
 import io.github.eykettle.bentosort.click.ClickRules;
 import io.github.eykettle.bentosort.click.CursorInventory;
+import io.github.eykettle.bentosort.family.ItemId;
 import io.github.eykettle.bentosort.family.StackKey;
 import io.github.eykettle.bentosort.layout.ContainerShape;
-import io.github.eykettle.bentosort.layout.RegionLayout;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import java.util.function.ToIntFunction;
 
 /**
  * What pressing sort would do to a container, decided before anything is clicked.
  *
- * <p>A decision is one of four answers, and the caller has to tell them apart
- * before it touches the container: the container is already arranged, the
- * contents do not fit, a sort confined to one strip cannot place that strip, or
- * here are the clicks. Collapsing these into "clicks or nothing" would leave the
- * caller unable to say why nothing happened, and a player who gets no reaction
- * at all cannot tell a full box from a bug.
+ * <p>A decision distinguishes layout, capacity, unmatched classification and click
+ * reachability before the caller touches the container. A player who gets no
+ * reaction cannot tell a full box from a configuration that names no family.
  */
 public sealed interface SortDecision {
 
@@ -35,6 +31,15 @@ public sealed interface SortDecision {
      * @param available how many regions the container has
      */
     record DoesNotFit(int needed, int available) implements SortDecision {
+    }
+
+    /** No configured resolver claims this item, so no rearrangement is attempted. */
+    record UnresolvedFamily(ItemId item) implements SortDecision {
+        public UnresolvedFamily {
+            if (item == null) {
+                throw new IllegalArgumentException("an unresolved decision needs an item");
+            }
+        }
     }
 
     /** The clicks that carry the container to its layout, in order. */
@@ -79,16 +84,17 @@ public sealed interface SortDecision {
         List<ItemStackSpec> contents = ContainerContents.of(cells, frozen, maxStackSizeOf);
         LayoutPlanner planner = settings.plannerFor(shape).withFrozen(frozen);
         LayoutPlanner.Result result = planner.arrange(contents);
-        int available = RegionLayout.of(shape, settings.widthPolicy(), frozen.indices())
-                .regionCount();
-        if (result.overflowed()) {
-            // The guard takes a cell and the stack inside it out of the layout together,
-            // so it never leaves a stack behind that has nowhere to go: an overflow here
-            // means the contents the sort may move do not fit, whatever else is in the
-            // box. Blaming the frozen cells would name a remedy that does not exist.
-            return new DoesNotFit(result.placement().regionsNeeded(), available);
+        if (result instanceof LayoutPlanner.Result.Unresolved unresolved) {
+            return new UnresolvedFamily(unresolved.items().getFirst());
         }
-        SlotTarget target = SlotTarget.from(result.placement(), cells, frozen);
+        LayoutPlanner.Result.Layout layout = (LayoutPlanner.Result.Layout) result;
+        if (layout.overflowed()) {
+            // The guard removes a cell and its contents together. Capacity here
+            // describes only the cargo the sort may move, in its selected layout.
+            return new DoesNotFit(layout.placement().regionsNeeded(),
+                    layout.placement().layout().regionCount());
+        }
+        SlotTarget target = SlotTarget.from(layout.placement(), cells, frozen);
 
         // The walk runs over the cells the sort may change and nothing else. Leaving
         // a frozen cell in it would be leaving a cell the walk could pour a stack
@@ -170,22 +176,26 @@ public sealed interface SortDecision {
         List<ItemStackSpec> contents =
                 ContainerContents.ofRange(cells, stripCells, maxStackSizeOf);
         LayoutPlanner planner = settings.plannerFor(new ContainerShape(stripCells.size(), 1));
-        Optional<SlotTarget> target = planner.targetWithin(stripCells.size(), contents);
-        if (target.isEmpty()) {
-            // Reading N cells out and laying them back into N cells always fits, so
-            // this is a guard rather than a state a player can reach.
+        LayoutPlanner.Result result = planner.arrange(contents);
+        if (result instanceof LayoutPlanner.Result.Unresolved unresolved) {
+            return new UnresolvedFamily(unresolved.items().getFirst());
+        }
+        LayoutPlanner.Result.Layout layout = (LayoutPlanner.Result.Layout) result;
+        if (layout.overflowed()) {
+            // Reading N valid stacks out of N cells cannot require more than N.
             return new CannotRearrange();
         }
+        SlotTarget target = SlotTarget.from(layout.placement());
         List<SlotTarget.SlotState> stripStates = new ArrayList<>(stripCells.size());
         for (int cellIndex : stripCells) {
             stripStates.add(cells.get(cellIndex));
         }
         ClickPlanner clickPlanner = new ClickPlanner(maxStackSizeOf);
         CursorInventory current = CursorInventory.holding(stripStates, rules);
-        if (clickPlanner.isSettled(current, target.get())) {
+        if (clickPlanner.isSettled(current, target)) {
             return new AlreadyArranged();
         }
-        List<Click> clicks = clickPlanner.plan(current, target.get());
+        List<Click> clicks = clickPlanner.plan(current, target);
         if (clicks.isEmpty()) {
             return new CannotRearrange();
         }

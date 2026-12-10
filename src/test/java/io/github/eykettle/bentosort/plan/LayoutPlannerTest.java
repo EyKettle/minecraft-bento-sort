@@ -2,6 +2,7 @@ package io.github.eykettle.bentosort.plan;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.eykettle.bentosort.family.FamilyId;
@@ -32,8 +33,9 @@ class LayoutPlannerTest {
     void aContainerWithRoomKeepsEveryItemTypeInItsOwnRegion() {
         LayoutPlanner planner = planner(new ContainerShape(9, 3));
 
-        LayoutPlanner.Result result = planner.arrange(List.of(
-                stack("iron_ingot", 64), stack("iron_block", 64), stack("iron_nugget", 64)));
+        LayoutPlanner.Result.Layout result = assertInstanceOf(LayoutPlanner.Result.Layout.class,
+                planner.arrange(List.of(
+                        stack("iron_ingot", 64), stack("iron_block", 64), stack("iron_nugget", 64))));
 
         assertEquals(CompressionLevel.SEPARATE, result.level());
         assertEquals(3, result.placement().occupiedRegionCount());
@@ -50,7 +52,8 @@ class LayoutPlannerTest {
                 stack("copper_ingot", 64), stack("copper_block", 64),
                 stack("zinc_ingot", 64), stack("zinc_block", 64));
 
-        LayoutPlanner.Result result = planner.arrange(contents);
+        LayoutPlanner.Result.Layout result = assertInstanceOf(LayoutPlanner.Result.Layout.class,
+                planner.arrange(contents));
 
         assertTrue(result.placement().fits());
         assertEquals(CompressionLevel.FAMILY, result.level());
@@ -60,24 +63,27 @@ class LayoutPlannerTest {
     void foldingHappensOnlyWhenTheContainerWouldOtherwiseOverflow() {
         LayoutPlanner planner = planner(new ContainerShape(9, 3));
 
-        assertEquals(CompressionLevel.SEPARATE, planner.arrange(List.of(
-                stack("iron_ingot", 64), stack("gold_ingot", 64))).level());
-        assertEquals(CompressionLevel.FAMILY, planner.arrange(List.of(
-                stack("iron_ingot", 64), stack("iron_block", 64), stack("iron_nugget", 64),
-                stack("gold_ingot", 64), stack("gold_block", 64), stack("gold_nugget", 64),
-                stack("copper_ingot", 64), stack("copper_block", 64),
-                stack("zinc_ingot", 64), stack("zinc_block", 64))).level());
+        assertEquals(CompressionLevel.SEPARATE, assertInstanceOf(LayoutPlanner.Result.Layout.class,
+                planner.arrange(List.of(
+                        stack("iron_ingot", 64), stack("gold_ingot", 64)))).level());
+        assertEquals(CompressionLevel.FAMILY, assertInstanceOf(LayoutPlanner.Result.Layout.class,
+                planner.arrange(List.of(
+                        stack("iron_ingot", 64), stack("iron_block", 64), stack("iron_nugget", 64),
+                        stack("gold_ingot", 64), stack("gold_block", 64), stack("gold_nugget", 64),
+                        stack("copper_ingot", 64), stack("copper_block", 64),
+                        stack("zinc_ingot", 64), stack("zinc_block", 64)))).level());
     }
 
     @Test
     void aFamilySharesOneRegionOnceFolded() {
         LayoutPlanner planner = planner(new ContainerShape(9, 3));
 
-        LayoutPlanner.Result result = planner.arrange(List.of(
-                stack("iron_ingot", 64), stack("iron_block", 64), stack("iron_nugget", 64),
-                stack("gold_ingot", 64), stack("gold_block", 64), stack("gold_nugget", 64),
-                stack("copper_ingot", 64), stack("copper_block", 64),
-                stack("zinc_ingot", 64), stack("zinc_block", 64)));
+        LayoutPlanner.Result.Layout result = assertInstanceOf(LayoutPlanner.Result.Layout.class,
+                planner.arrange(List.of(
+                        stack("iron_ingot", 64), stack("iron_block", 64), stack("iron_nugget", 64),
+                        stack("gold_ingot", 64), stack("gold_block", 64), stack("gold_nugget", 64),
+                        stack("copper_ingot", 64), stack("copper_block", 64),
+                        stack("zinc_ingot", 64), stack("zinc_block", 64))));
 
         assertEquals(CompressionLevel.FAMILY, result.level());
         List<RegionContent> contents = result.placement().contents();
@@ -98,7 +104,7 @@ class LayoutPlannerTest {
         List<StackGroup> groups = planner.group(List.of(
                 stack("iron_ingot", 64), stack("iron_block", 64),
                 stack("gold_ingot", 64), stack("gold_block", 64)),
-                CompressionLevel.FAMILY);
+                CompressionLevel.FAMILY).orElseThrow();
 
         assertEquals(2, groups.size(), "families fold into one group each");
         assertTrue(groups.stream().allMatch(group -> group.itemTypeCount() == 2));
@@ -110,7 +116,7 @@ class LayoutPlannerTest {
 
         List<StackGroup> groups = planner.group(List.of(
                 stack("iron_ingot", 64), stack("iron_ingot", 64)),
-                CompressionLevel.TAG_GROUP);
+                CompressionLevel.TAG_GROUP).orElseThrow();
 
         assertEquals(1, groups.size());
     }
@@ -120,7 +126,8 @@ class LayoutPlannerTest {
         // Three regions cannot hold a quantity needing four stacks of cells.
         LayoutPlanner planner = planner(new ContainerShape(1, 3));
 
-        LayoutPlanner.Result result = planner.arrange(List.of(stack("iron_ingot", 64 * 4)));
+        LayoutPlanner.Result.Layout result = assertInstanceOf(LayoutPlanner.Result.Layout.class,
+                planner.arrange(List.of(stack("iron_ingot", 64 * 4))));
 
         assertTrue(result.overflowed());
         assertFalse(result.placement().fits());
@@ -132,7 +139,8 @@ class LayoutPlannerTest {
     void anEmptyContainerArrangesWithoutOverflow() {
         LayoutPlanner planner = planner(new ContainerShape(9, 3));
 
-        LayoutPlanner.Result result = planner.arrange(List.of());
+        LayoutPlanner.Result.Layout result = assertInstanceOf(LayoutPlanner.Result.Layout.class,
+                planner.arrange(List.of()));
 
         assertEquals(CompressionLevel.SEPARATE, result.level());
         assertEquals(0, result.placement().occupiedRegionCount());
@@ -211,7 +219,7 @@ class LayoutPlannerTest {
 
     private static List<String> familySequence(LayoutPlanner planner, List<ItemStackSpec> contents,
             CompressionLevel level) {
-        return planner.group(contents, level).stream()
+        return planner.group(contents, level).orElseThrow().stream()
                 .map(group -> group.items().getFirst().item().path()
                         .substring(0, group.items().getFirst().item().path().indexOf('_')))
                 .toList();
@@ -236,7 +244,7 @@ class LayoutPlannerTest {
     }
 
     @Test
-    void anItemWithoutAnyFamilyThrowsRatherThanLandingSomewhereArbitrary() {
+    void anUnmatchedItemHasNoPlacementOrImplicitFallback() {
         FamilyResolver declining = new FamilyResolver() {
             @Override
             public Optional<FamilyId> resolve(ItemId item) {
@@ -251,8 +259,13 @@ class LayoutPlannerTest {
         FamilyResolverChain empty = new FamilyResolverChain(List.of(declining));
         LayoutPlanner planner = new LayoutPlanner(new ContainerShape(9, 3), empty,
                 FamilyOrder.empty(), TAGS, TAG_PREFIXES, RegionWidthPolicy.GREEDY);
+        List<ItemStackSpec> contents = List.of(stack("iron_ingot", 64));
 
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
-                () -> planner.arrange(List.of(stack("iron_ingot", 64))));
+        var refusal = assertInstanceOf(LayoutPlanner.Result.Unresolved.class,
+                planner.arrange(contents));
+        assertEquals(List.of(ItemId.parse("minecraft:iron_ingot")), refusal.items());
+        assertTrue(planner.target(contents).isEmpty());
+        assertTrue(planner.targetWithin(3, contents).isEmpty());
+        assertTrue(planner.group(contents, CompressionLevel.SEPARATE).isEmpty());
     }
 }

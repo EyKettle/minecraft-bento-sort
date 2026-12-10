@@ -2,6 +2,7 @@ package io.github.eykettle.bentosort.plan;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.eykettle.bentosort.family.FamilyResolverChain;
@@ -36,7 +37,8 @@ class CompactModeTest {
 
     @Test
     void autoKeepsEveryItemTypeApartWhileThereIsRoom() {
-        LayoutPlanner.Result result = planner(CompactMode.AUTO).arrange(twoFamilies());
+        LayoutPlanner.Result.Layout result = assertInstanceOf(LayoutPlanner.Result.Layout.class,
+                planner(CompactMode.AUTO).arrange(twoFamilies()));
 
         assertEquals(CompressionLevel.SEPARATE, result.level());
         assertEquals(4, result.placement().occupiedRegionCount());
@@ -44,7 +46,8 @@ class CompactModeTest {
 
     @Test
     void familyFoldsAFamilyEvenThoughThereIsRoom() {
-        LayoutPlanner.Result result = planner(CompactMode.FAMILY).arrange(twoFamilies());
+        LayoutPlanner.Result.Layout result = assertInstanceOf(LayoutPlanner.Result.Layout.class,
+                planner(CompactMode.FAMILY).arrange(twoFamilies()));
 
         assertEquals(CompressionLevel.FAMILY, result.level());
         assertEquals(2, result.placement().occupiedRegionCount(),
@@ -53,7 +56,8 @@ class CompactModeTest {
 
     @Test
     void allFoldsToTagGroupsEvenThoughThereIsRoom() {
-        LayoutPlanner.Result result = planner(CompactMode.ALL).arrange(twoFamilies());
+        LayoutPlanner.Result.Layout result = assertInstanceOf(LayoutPlanner.Result.Layout.class,
+                planner(CompactMode.ALL).arrange(twoFamilies()));
 
         assertEquals(CompressionLevel.TAG_GROUP, result.level());
     }
@@ -69,8 +73,10 @@ class CompactModeTest {
                 stack("zinc_ingot", 64), stack("zinc_block", 64),
                 stack("tin_ingot", 64), stack("tin_block", 64));
 
-        LayoutPlanner.Result auto = planner(CompactMode.AUTO).arrange(tenTypes);
-        LayoutPlanner.Result family = planner(CompactMode.FAMILY).arrange(tenTypes);
+        LayoutPlanner.Result.Layout auto = assertInstanceOf(LayoutPlanner.Result.Layout.class,
+                planner(CompactMode.AUTO).arrange(tenTypes));
+        LayoutPlanner.Result.Layout family = assertInstanceOf(LayoutPlanner.Result.Layout.class,
+                planner(CompactMode.FAMILY).arrange(tenTypes));
 
         assertTrue(auto.placement().fits());
         assertTrue(family.placement().fits());
@@ -81,7 +87,8 @@ class CompactModeTest {
     @Test
     void aFoldingModeNeverReportsAFittingContainerAsOverflow() {
         for (CompactMode mode : CompactMode.values()) {
-            LayoutPlanner.Result result = planner(mode).arrange(twoFamilies());
+            LayoutPlanner.Result.Layout result = assertInstanceOf(LayoutPlanner.Result.Layout.class,
+                    planner(mode).arrange(twoFamilies()));
 
             assertFalse(result.overflowed(), mode + " must not overflow a chest holding four types");
             assertTrue(result.placement().fits(), mode + " must place every group");
@@ -105,7 +112,8 @@ class CompactModeTest {
     @Test
     void anEmptyContainerStaysAtTheStartingLevelInEveryMode() {
         for (CompactMode mode : CompactMode.values()) {
-            LayoutPlanner.Result result = planner(mode).arrange(List.of());
+            LayoutPlanner.Result.Layout result = assertInstanceOf(LayoutPlanner.Result.Layout.class,
+                    planner(mode).arrange(List.of()));
 
             assertEquals(mode.startingLevel(), result.level());
             assertEquals(0, result.placement().occupiedRegionCount());

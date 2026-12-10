@@ -118,7 +118,7 @@ class GameStacksTest {
         var contents = ContainerContents.of(cells, ignored -> 64);
         assertEquals(2, contents.size());
         var planner = LayoutSettings.defaults().plannerFor(new ContainerShape(3, 2));
-        assertEquals(2, planner.group(contents, CompressionLevel.SEPARATE).size());
+        assertEquals(2, planner.group(contents, CompressionLevel.SEPARATE).orElseThrow().size());
         SlotTarget target = assertReachesLayout(cells);
         assertEquals(state(first), target.at(0));
         assertEquals(state(second), target.at(3));
@@ -140,7 +140,7 @@ class GameStacksTest {
         var planner = settings.plannerFor(new ContainerShape(3, 2));
         var contents = ContainerContents.of(List.of(state(first), state(second)), ignored -> 64);
         assertEquals(2, contents.size());
-        assertEquals(2, planner.group(contents, CompressionLevel.SEPARATE).size());
+        assertEquals(2, planner.group(contents, CompressionLevel.SEPARATE).orElseThrow().size());
         var storage = new DepositPlanner.Storage(new ContainerShape(3, 2), settings,
                 FrozenCells.none(), cells, Map.of(left, 64, right, 64),
                 List.of(0, 64, 64, 64, 64, 64));

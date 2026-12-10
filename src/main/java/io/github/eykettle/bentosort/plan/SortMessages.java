@@ -28,6 +28,10 @@ public final class SortMessages {
             return Optional.of(new Message("bento-sort.notice.does-not-fit",
                     doesNotFit.needed(), doesNotFit.available()));
         }
+        if (decision instanceof SortDecision.UnresolvedFamily unresolved) {
+            return Optional.of(new Message("bento-sort.notice.unresolved-family",
+                    unresolved.item().toString()));
+        }
         if (decision instanceof SortDecision.CannotRearrange) {
             return Optional.of(new Message("bento-sort.notice.cannot-rearrange"));
         }

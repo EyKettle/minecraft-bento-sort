@@ -1,6 +1,5 @@
 package io.github.eykettle.bentosort.plan;
 
-import io.github.eykettle.bentosort.family.FamilyId;
 import io.github.eykettle.bentosort.family.FamilyResolverChain;
 import io.github.eykettle.bentosort.family.ItemId;
 import io.github.eykettle.bentosort.family.StackKey;
@@ -13,8 +12,8 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 
 /**
  * Turns a container's contents into a layout, compressing only as far as it must.
@@ -110,45 +109,66 @@ public final class LayoutPlanner {
         return compact;
     }
 
-    /**
-     * The level the layout was produced at, with the layout itself.
-     *
-     * <p>A {@code null} level means even the tightest level left groups without
-     * regions: the container cannot hold what was given to it, and the caller has
-     * to let the player move something out.
-     */
-    public record Result(CompressionLevel level, Placement placement) {
+    /** Classification values for one operation; never retained by this planner. */
+    public LayoutFacts beginOperation() {
+        return new LayoutFacts(families, order, tags, groupTagPrefixes, itemGroups);
+    }
 
-        public boolean overflowed() {
-            return level == null;
+    /** A layout attempt or the normal refusal to classify unmatched contents. */
+    public sealed interface Result {
+
+        record Layout(CompressionLevel level, Placement placement) implements Result {
+            public Layout {
+                Objects.requireNonNull(placement, "placement");
+            }
+
+            public boolean overflowed() {
+                return level == null;
+            }
+        }
+
+        record Unresolved(List<ItemId> items) implements Result {
+            public Unresolved {
+                items = List.copyOf(items);
+                if (items.isEmpty()) {
+                    throw new IllegalArgumentException("an unresolved result needs an item");
+                }
+            }
         }
     }
 
-    /**
-     * Lays out {@code contents}, starting at the player's compactness and stepping up
-     * a level each time the previous one left groups without room.
-     */
+    /** Starts at the player's compactness and steps up only when the contents do not fit. */
     public Result arrange(List<ItemStackSpec> contents) {
-        return arrange(layout(), contents);
+        return arrange(layout(), contents, beginOperation());
     }
 
-    /** The first level that can hold these contents, without computing cell destinations. */
+    /** The first fitting level, without computing cell destinations. */
     public Optional<CompressionLevel> fittingLevel(List<ItemStackSpec> contents) {
-        if (contents.stream().anyMatch(item -> families.resolve(item.item()).isEmpty())) {
+        return fittingLevel(contents, beginOperation());
+    }
+
+    /** Uses the same classification values as the rest of this operation. */
+    public Optional<CompressionLevel> fittingLevel(List<ItemStackSpec> contents, LayoutFacts facts) {
+        if (!facts.unresolvedIn(contents).isEmpty()) {
             return Optional.empty();
         }
-        return Optional.ofNullable(groupToFit(layout(), contents).level());
+        return Optional.ofNullable(groupToFit(layout(), contents, facts).level());
     }
 
-    private Result arrange(RegionLayout layout, List<ItemStackSpec> contents) {
-        Grouping grouping = groupToFit(layout, contents);
-        return new Result(grouping.level(), Placement.place(layout, grouping.groups()));
+    private Result arrange(RegionLayout layout, List<ItemStackSpec> contents, LayoutFacts facts) {
+        List<ItemId> unresolved = facts.unresolvedIn(contents);
+        if (!unresolved.isEmpty()) {
+            return new Result.Unresolved(unresolved);
+        }
+        Grouping grouping = groupToFit(layout, contents, facts);
+        return new Result.Layout(grouping.level(), Placement.place(layout, grouping.groups()));
     }
 
-    private Grouping groupToFit(RegionLayout layout, List<ItemStackSpec> contents) {
+    private Grouping groupToFit(RegionLayout layout, List<ItemStackSpec> contents,
+            LayoutFacts facts) {
         CompressionLevel level = compact.startingLevel();
         while (true) {
-            List<StackGroup> groups = group(contents, level);
+            List<StackGroup> groups = group(contents, level, facts);
             if (Placement.fitsIn(layout, groups)) {
                 return new Grouping(level, groups);
             }
@@ -164,53 +184,42 @@ public final class LayoutPlanner {
         return RegionLayout.of(shape, widthPolicy, frozen.indices());
     }
 
-    /** The laid-out container, or empty when no compression level made it fit. */
+    /** A target only when the contents are classified and fit the container. */
     public Optional<SlotTarget> target(List<ItemStackSpec> contents) {
-        Result result = arrange(contents);
-        return result.overflowed()
-                ? Optional.empty()
-                : Optional.of(SlotTarget.from(result.placement()));
+        return targetOf(arrange(contents));
     }
 
-    /**
-     * Lays out one strip's worth of contents as if that strip were the whole
-     * container.
-     *
-     * <p>Laid out along a container one row tall, several stacks share the strip
-     * instead of each demanding one of its own. Contents needing more cells than
-     * the strip has come back empty rather than spilling into a neighbour the
-     * player did not point at.
-     *
-     * @param cellCount how many cells the strip being sorted has
-     */
+    /** Lays out one strip without spilling into a neighbour. */
     public Optional<SlotTarget> targetWithin(int cellCount, List<ItemStackSpec> contents) {
         if (cellCount < 1) {
             return Optional.empty();
         }
         RegionLayout strip = RegionLayout.of(new ContainerShape(cellCount, 1));
-        Result result = arrange(strip, contents);
-        return result.overflowed() ? Optional.empty()
-                : Optional.of(SlotTarget.from(result.placement()));
+        return targetOf(arrange(strip, contents, beginOperation()));
     }
 
-    /**
-     * Groups the contents at one compression level, in family order.
-     *
-     * <p>At {@link CompressionLevel#SEPARATE} each item type is its own group. At
-     * {@link CompressionLevel#FAMILY} the groups are families. At
-     * {@link CompressionLevel#TAG_GROUP} an item joins the group of the first
-     * configured tag prefix it carries, and an item carrying none falls back to its
-     * family, so the level never degrades the grouping of an item the tags do not
-     * cover.
-     */
-    public List<StackGroup> group(List<ItemStackSpec> contents, CompressionLevel level) {
+    private static Optional<SlotTarget> targetOf(Result result) {
+        if (result instanceof Result.Layout layout && !layout.overflowed()) {
+            return Optional.of(SlotTarget.from(layout.placement()));
+        }
+        return Optional.empty();
+    }
+
+    /** Groups one level, or declines contents the configured chain cannot classify. */
+    public Optional<List<StackGroup>> group(List<ItemStackSpec> contents, CompressionLevel level) {
+        LayoutFacts facts = beginOperation();
+        return facts.unresolvedIn(contents).isEmpty()
+                ? Optional.of(group(contents, level, facts)) : Optional.empty();
+    }
+
+    private List<StackGroup> group(List<ItemStackSpec> contents, CompressionLevel level,
+            LayoutFacts facts) {
         List<Resolved> resolved = new ArrayList<>(contents.size());
         for (ItemStackSpec item : contents) {
-            FamilyId family = familyOf(item.item());
-            resolved.add(new Resolved(item, family, groupKeyAt(item.stack(), family, level)));
+            resolved.add(new Resolved(item, facts.orderOf(item.item()),
+                    facts.groupKeyOf(item.stack(), level).orElseThrow()));
         }
-        resolved.sort(Comparator
-                .comparingInt((Resolved r) -> order.indexOf(r.family()))
+        resolved.sort(Comparator.comparingInt(Resolved::order)
                 .thenComparing(r -> r.group().orderKey())
                 .thenComparing(r -> r.item().item().toString()));
 
@@ -219,57 +228,17 @@ public final class LayoutPlanner {
             grouped.computeIfAbsent(r.group(), key -> new ArrayList<>()).add(r.item());
         }
         List<StackGroup> groups = new ArrayList<>(grouped.size());
-        grouped.forEach((key, items) -> groups.add(
-                new StackGroup(key.label(), familyOf(items.getFirst().item()), items)));
+        grouped.forEach((key, items) -> groups.add(new StackGroup(key.label(),
+                facts.familyOf(items.getFirst().item()).orElseThrow(), items)));
         return List.copyOf(groups);
     }
 
-    private FamilyId familyOf(ItemId item) {
-        return families.resolve(item)
-                .orElseThrow(() -> new IllegalStateException(
-                        "no resolver in the chain names a family for " + item));
-    }
-
-    /**
-     * The group an item joins at one compression level.
-     *
-     * <p>At {@link CompressionLevel#TAG_GROUP} the widest grouping the player asked for
-     * is the one that covers the most ground: a configured tag prefix when the player
-     * wrote one, then the game's own category page, then the family. The order matters:
-     * a tag says what a player organised the item into, a page says what the game calls
-     * it, and a family is only the name it happens to start with.
-     */
+    /** A standalone classification query, with its own operation lifetime. */
     public Optional<GroupKey> groupKeyOf(StackKey stack, CompressionLevel level) {
-        return families.resolve(stack.item()).map(family -> groupKeyAt(stack, family, level));
-    }
-
-    private GroupKey groupKeyAt(StackKey stack, FamilyId family, CompressionLevel level) {
-        return switch (level) {
-            case SEPARATE -> GroupKey.stack(stack);
-            case FAMILY -> GroupKey.shared(family.toString());
-            case TAG_GROUP -> GroupKey.shared(tagGroupOf(stack.item())
-                    .or(() -> pageGroupOf(stack.item()))
-                    .orElse(family.toString()));
-        };
-    }
-
-    /** The category page this item is shown under, when the game names one. */
-    private Optional<String> pageGroupOf(ItemId item) {
-        return itemGroups.pagesOf(item).stream().findFirst();
-    }
-    private Optional<String> tagGroupOf(ItemId item) {
-        Set<String> itemTags = tags.tagsOf(item);
-        for (String prefix : groupTagPrefixes) {
-            for (String tag : itemTags) {
-                if (tag.startsWith(prefix) && tag.length() > prefix.length()) {
-                    return Optional.of(tag.substring(prefix.length()));
-                }
-            }
-        }
-        return Optional.empty();
+        return beginOperation().groupKeyOf(stack, level);
     }
 
     private record Grouping(CompressionLevel level, List<StackGroup> groups) {}
 
-    private record Resolved(ItemStackSpec item, FamilyId family, GroupKey group) {}
+    private record Resolved(ItemStackSpec item, int order, GroupKey group) {}
 }

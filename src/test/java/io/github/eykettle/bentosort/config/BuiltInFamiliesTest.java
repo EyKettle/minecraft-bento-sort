@@ -1,6 +1,7 @@
 package io.github.eykettle.bentosort.config;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -12,6 +13,7 @@ import io.github.eykettle.bentosort.layout.ContainerShape;
 import io.github.eykettle.bentosort.plan.CompactMode;
 import io.github.eykettle.bentosort.plan.ItemGroups;
 import io.github.eykettle.bentosort.plan.ItemStackSpec;
+import io.github.eykettle.bentosort.plan.LayoutPlanner;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -30,7 +32,8 @@ class BuiltInFamiliesTest {
         var stacks = List.of(new ItemStackSpec(StackKey.parse("map"), 1, 64),
                 new ItemStackSpec(new StackKey(ItemId.parse("filled_map"), "map id 42"), 1, 64),
                 new ItemStackSpec(StackKey.parse("buried_treasure_map"), 1, 64));
-        var result = settings.plannerFor(new ContainerShape(3, 2)).arrange(stacks).placement();
+        var result = assertInstanceOf(LayoutPlanner.Result.Layout.class,
+                settings.plannerFor(new ContainerShape(3, 2)).arrange(stacks)).placement();
         assertTrue(result.fits());
         assertEquals(1, result.occupiedRegionCount());
         assertEquals(Set.copyOf(stacks), Set.copyOf(result.contents().getFirst().fills().stream()

@@ -1,6 +1,7 @@
 package io.github.eykettle.bentosort.plan;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.eykettle.bentosort.family.FamilyId;
@@ -18,7 +19,8 @@ class ColumnPlacementTest {
     @Test
     void roomAtTheNextColumnKeepsTheWholeGroupTogetherWithoutCompressing() {
         var planner = LayoutSettings.defaults().plannerFor(new ContainerShape(9, 3));
-        var result = planner.arrange(List.of(item("a", 4), item("b", 4), item("c", 1)));
+        var result = assertInstanceOf(LayoutPlanner.Result.Layout.class,
+                planner.arrange(List.of(item("a", 4), item("b", 4), item("c", 1))));
 
         assertEquals(CompressionLevel.SEPARATE, result.level());
         assertEquals(List.of("a", "a", "-", "b", "b", "c", "-", "-", "-"),

@@ -91,9 +91,10 @@ class FrozenCellsSortTest {
         cells.set(2, filled("coal", 64));
 
         LayoutPlanner planner = settings().plannerFor(CHEST).withFrozen(FrozenCells.at(List.of(1)));
-        LayoutPlanner.Result result =
-                planner.arrange(ContainerContents.of(cells, FrozenCells.at(List.of(1)),
-                        SIXTY_FOUR));
+        LayoutPlanner.Result.Layout result =
+                assertInstanceOf(LayoutPlanner.Result.Layout.class,
+                        planner.arrange(ContainerContents.of(cells, FrozenCells.at(List.of(1)),
+                                SIXTY_FOUR)));
         SlotTarget target =
                 SlotTarget.from(result.placement(), cells, FrozenCells.at(List.of(1)));
 

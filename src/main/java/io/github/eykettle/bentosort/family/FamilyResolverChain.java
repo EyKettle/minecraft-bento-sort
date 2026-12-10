@@ -46,8 +46,13 @@ public final class FamilyResolverChain {
     }
 
     public Optional<FamilyId> resolve(ItemId item) {
+        return resolve(item, new TagSnapshot());
+    }
+
+    public Optional<FamilyId> resolve(ItemId item, TagSnapshot snapshot) {
+        Objects.requireNonNull(snapshot, "snapshot");
         for (FamilyResolver resolver : resolvers) {
-            Optional<FamilyId> family = resolver.resolve(item);
+            Optional<FamilyId> family = resolver.resolve(item, snapshot);
             if (family.isPresent()) {
                 return family;
             }

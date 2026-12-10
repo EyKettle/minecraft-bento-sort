@@ -11,8 +11,8 @@ import java.util.Set;
  * configured {@code tagPrefixes} pick those out — for example {@code c:ingots}
  * and {@code c:nuggets} both start with a prefix the owner lists — and the part
  * after the prefix becomes the family. When several of an item's tags qualify,
- * the first prefix in configured order wins, so the same item always resolves to
- * the same family.
+ * the first matching prefix in configured order wins. Within it, complete tag IDs
+ * decide the stable match rather than the set's enumeration order.
  */
 public final class TagFamilyResolver implements FamilyResolver {
 
@@ -29,15 +29,16 @@ public final class TagFamilyResolver implements FamilyResolver {
 
     @Override
     public Optional<FamilyId> resolve(ItemId item) {
-        Set<String> itemTags = tags.tagsOf(item);
-        for (String prefix : tagPrefixes) {
-            for (String tag : itemTags) {
-                if (tag.startsWith(prefix) && tag.length() > prefix.length()) {
-                    return Optional.of(FamilyId.of(tag.substring(prefix.length())));
-                }
-            }
-        }
-        return Optional.empty();
+        return familyOf(tags.tagsOf(item));
+    }
+
+    @Override
+    public Optional<FamilyId> resolve(ItemId item, TagSnapshot snapshot) {
+        return familyOf(snapshot.tagsOf(tags, item));
+    }
+
+    private Optional<FamilyId> familyOf(Set<String> itemTags) {
+        return TagGroups.firstGroup(itemTags, tagPrefixes).map(FamilyId::of);
     }
 
     @Override

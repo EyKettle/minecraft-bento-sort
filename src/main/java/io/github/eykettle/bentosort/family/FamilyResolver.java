@@ -13,6 +13,11 @@ public interface FamilyResolver {
     /** The family this item belongs to, or empty when this resolver has no say. */
     Optional<FamilyId> resolve(ItemId item);
 
+    /** Uses this operation's tag values without replacing the resolver's source. */
+    default Optional<FamilyId> resolve(ItemId item, TagSnapshot snapshot) {
+        return resolve(item);
+    }
+
     /** A human-readable kind for diagnostics, e.g. {@code tag}. */
     String kind();
 
@@ -32,7 +37,15 @@ public interface FamilyResolver {
         return new FamilyResolver() {
             @Override
             public Optional<FamilyId> resolve(ItemId item) {
-                Set<String> itemTags = needsTags ? tags.tagsOf(item) : Set.of();
+                return match(item, needsTags ? tags.tagsOf(item) : Set.of());
+            }
+
+            @Override
+            public Optional<FamilyId> resolve(ItemId item, TagSnapshot operation) {
+                return match(item, needsTags ? operation.tagsOf(tags, item) : Set.of());
+            }
+
+            private Optional<FamilyId> match(ItemId item, Set<String> itemTags) {
                 return snapshot.stream()
                         .filter(entry -> entry.member().matches(item, itemTags))
                         .map(FamilyMembership::family)

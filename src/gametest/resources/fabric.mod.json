@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "bento-sort-tests",
+  "version": "1.0.0",
+  "environment": "*",
+  "entrypoints": {
+    "fabric-gametest": ["io.github.eykettle.bentosort.gametest.BundleExchangeTests"]
+  },
+  "depends": {
+    "bento-sort": "*",
+    "fabric-gametest-api-v1": "*"
+  }
+}

@@ -2,13 +2,19 @@ package io.github.eykettle.bentosort.plan;
 
 import io.github.eykettle.bentosort.click.Click;
 import io.github.eykettle.bentosort.click.ClickPace;
+import io.github.eykettle.bentosort.click.ClickRules;
 import io.github.eykettle.bentosort.click.ClickSession;
+import io.github.eykettle.bentosort.click.ClickStep;
+import io.github.eykettle.bentosort.click.ClickTrace;
+import io.github.eykettle.bentosort.click.CursorInventory;
 import io.github.eykettle.bentosort.family.StackKey;
 import io.github.eykettle.bentosort.layout.Region;
 import io.github.eykettle.bentosort.layout.RegionLayout;
 import io.github.eykettle.bentosort.slots.SortableArea;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.ToIntFunction;
 
@@ -36,7 +42,10 @@ public final class SortRun {
         }
 
         /** Send this click under the dispatcher's selected pace. */
-        record Send(Click click) implements Outcome {
+        record Send(ClickStep step) implements Outcome {
+            public Click click() {
+                return step.click();
+            }
         }
 
         /** Every click has been sent. */
@@ -67,10 +76,12 @@ public final class SortRun {
 
     private final ClickSession session;
     private final ClickPace pace;
+    private final List<ClickStep> steps;
 
-    private SortRun(ClickSession session, ClickPace pace) {
+    private SortRun(ClickSession session, ClickPace pace, List<ClickStep> steps) {
         this.session = session;
         this.pace = pace;
+        this.steps = List.copyOf(steps);
     }
 
     /** How fast this run's clicks go out. */
@@ -92,14 +103,27 @@ public final class SortRun {
     public static Start press(SortRequest request, List<SlotTarget.SlotState> cells,
             LayoutSettings settings, ToIntFunction<StackKey> maxStackSizeOf, int containerId,
             boolean cursorBusy, ClickPace pace, FrozenCells frozen) {
+        return press(request, cells, settings, ClickRules.ordinary(maxStackSizeOf), containerId,
+                cursorBusy, pace, frozen);
+    }
+
+    public static Start press(SortRequest request, List<SlotTarget.SlotState> cells,
+            LayoutSettings settings, ClickRules rules, int containerId,
+            boolean cursorBusy, ClickPace pace, FrozenCells frozen) {
         if (cursorBusy) {
             return stopped("bento-sort.notice.cursor-busy");
         }
         SortableArea area = request.area();
         if (request.wholeContainer()) {
             SortDecision decision = SortDecision.wholeContainer(cells, area.grid().shape(),
-                    settings, maxStackSizeOf, frozen);
-            return carryOut(decision, List.of(), containerId, pace);
+                    settings, rules, frozen);
+            List<Integer> free = new ArrayList<>();
+            for (int cell = 0; cell < cells.size(); cell++) {
+                if (!frozen.contains(cell)) {
+                    free.add(cell);
+                }
+            }
+            return carryOut(decision, List.of(), new Playback(cells, free, rules, containerId, pace));
         }
         Optional<Region> strip = stripAt(area, request.hoveredCell(), settings);
         if (strip.isEmpty()) {
@@ -110,8 +134,9 @@ public final class SortRun {
             return stopped("bento-sort.notice.blocked-by-container", frozen.count());
         }
         SortDecision decision =
-                SortDecision.singleRegion(cells, stripCells, settings, maxStackSizeOf);
-        return carryOut(decision, stripCells, containerId, pace);
+                SortDecision.singleRegion(cells, stripCells, settings, rules);
+        return carryOut(decision, stripCells,
+                new Playback(cells, stripCells, rules, containerId, pace));
     }
 
     /** The cells of a strip a sort may touch, in the strip's own fill order. */
@@ -133,13 +158,32 @@ public final class SortRun {
      *                   or absent for a whole-container press
      */
     private static Start carryOut(SortDecision decision, List<Integer> stripCells,
-            int containerId, ClickPace pace) {
+            Playback playback) {
         Optional<SortMessages.Message> message = SortMessages.forDecision(decision);
         if (message.isPresent()) {
             return new Start.Stopped(message.get());
         }
         List<Click> clicks = toAreaClicks(((SortDecision.Clicks) decision).clicks(), stripCells);
-        return new Start.Started(new SortRun(ClickSession.of(containerId, clicks), pace));
+        return new Start.Started(new SortRun(ClickSession.of(playback.containerId(), clicks),
+                playback.pace(), playback.trace(clicks)));
+    }
+
+    private record Playback(List<SlotTarget.SlotState> cells, List<Integer> free,
+            ClickRules rules, int containerId, ClickPace pace) {
+        private List<ClickStep> trace(List<Click> areaClicks) {
+            Map<Integer, Integer> compactIndex = new HashMap<>();
+            List<SlotTarget.SlotState> current = new ArrayList<>(free.size());
+            for (int index = 0; index < free.size(); index++) {
+                compactIndex.put(free.get(index), index);
+                current.add(cells.get(free.get(index)));
+            }
+            List<Click> compact = new ArrayList<>(areaClicks.size());
+            for (Click click : areaClicks) {
+                compact.add(new Click(compactIndex.get(click.cell()), click.button()));
+            }
+            return ClickTrace.of(CursorInventory.holding(current, rules), compact).stream()
+                    .map(step -> step.onCell(free.get(step.click().cell()))).toList();
+        }
     }
 
     /** Rewrites clicks addressed at a strip's own cells as clicks at the area's cells. */
@@ -157,8 +201,8 @@ public final class SortRun {
     /** Asks a running sort for its next step. */
     public Outcome step(int containerId, boolean screenOpen, boolean sendAllowed) {
         ClickSession.Step step = session.advance(containerId, screenOpen, sendAllowed);
-        if (step instanceof ClickSession.Step.Send send) {
-            return new Outcome.Send(send.click());
+        if (step instanceof ClickSession.Step.Send) {
+            return new Outcome.Send(steps.get(session.sent() - 1));
         }
         if (step instanceof ClickSession.Step.Done) {
             return new Outcome.Finished();

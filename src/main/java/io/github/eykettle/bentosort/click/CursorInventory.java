@@ -25,19 +25,26 @@ public final class CursorInventory {
     private final StackKey[] items;
     private final int[] counts;
     private final ToIntFunction<StackKey> maxStackSizeOf;
+    private final ClickRules rules;
     private StackKey carriedItem;
     private int carriedCount;
 
-    private CursorInventory(int cellCount, ToIntFunction<StackKey> maxStackSizeOf) {
+    private CursorInventory(int cellCount, ClickRules rules) {
         this.items = new StackKey[cellCount];
         this.counts = new int[cellCount];
-        this.maxStackSizeOf = maxStackSizeOf;
+        this.rules = rules;
+        this.maxStackSizeOf = rules.limits();
     }
 
-    /** A model of a container holding the given cells, with an empty cursor. */
+    /** A model with the ordinary pickup rules. */
     public static CursorInventory holding(List<SlotTarget.SlotState> cells,
             ToIntFunction<StackKey> maxStackSizeOf) {
-        CursorInventory inventory = new CursorInventory(cells.size(), maxStackSizeOf);
+        return holding(cells, ClickRules.ordinary(maxStackSizeOf));
+    }
+
+    /** A model with the click behavior captured for this operation. */
+    public static CursorInventory holding(List<SlotTarget.SlotState> cells, ClickRules rules) {
+        CursorInventory inventory = new CursorInventory(cells.size(), rules);
         for (int cell = 0; cell < cells.size(); cell++) {
             SlotTarget.SlotState state = cells.get(cell);
             inventory.items[cell] = state.item();
@@ -55,7 +62,7 @@ public final class CursorInventory {
      * committing it.
      */
     CursorInventory copy() {
-        CursorInventory copy = new CursorInventory(items.length, maxStackSizeOf);
+        CursorInventory copy = new CursorInventory(items.length, rules);
         System.arraycopy(items, 0, copy.items, 0, items.length);
         System.arraycopy(counts, 0, copy.counts, 0, counts.length);
         copy.carriedItem = carriedItem;
@@ -94,7 +101,15 @@ public final class CursorInventory {
         return carriedCount;
     }
 
-    /** Applies one planned click under the same rules the game applies. */
+    public SlotTarget.SlotState carried() {
+        return carriedItem == null ? SlotTarget.SlotState.EMPTY
+                : new SlotTarget.SlotState(carriedItem, carriedCount);
+    }
+
+    public ClickButton exchangeButtonAt(int cell) {
+        return rules.exchangeButton(at(cell), carried());
+    }
+
     /** Applies clicks in the order a plan states them. */
     public void applyAll(List<Click> clicks) {
         for (Click click : clicks) {
@@ -112,6 +127,7 @@ public final class CursorInventory {
 
     public void leftClick(int cell) {
         requireCell(cell);
+        requirePermitted(Click.left(cell));
         if (carriedItem == null) {
             takeWholeCell(cell);
             return;
@@ -134,6 +150,7 @@ public final class CursorInventory {
      */
     public void rightClick(int cell) {
         requireCell(cell);
+        requirePermitted(new Click(cell, ClickButton.RIGHT));
         if (carriedItem == null) {
             if (items[cell] == null) {
                 return;
@@ -154,12 +171,24 @@ public final class CursorInventory {
             clearCarriedIfSpent();
             return;
         }
-        if (!items[cell].equals(carriedItem) || counts[cell] >= maxStackSizeOf.applyAsInt(items[cell])) {
+        if (!items[cell].equals(carriedItem)) {
+            if (carriedCount <= maxStackSizeOf.applyAsInt(carriedItem)) {
+                swapWithCell(cell);
+            }
+            return;
+        }
+        if (counts[cell] >= maxStackSizeOf.applyAsInt(items[cell])) {
             return;
         }
         counts[cell]++;
         carriedCount--;
         clearCarriedIfSpent();
+    }
+
+    private void requirePermitted(Click click) {
+        if (!rules.permits(click, at(click.cell()), carried())) {
+            throw new UnsupportedOperationException("the pickup gesture would change bundle cargo");
+        }
     }
 
     private void takeWholeCell(int cell) {

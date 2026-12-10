@@ -4,6 +4,7 @@ import io.github.eykettle.bentosort.family.ItemId;
 import io.github.eykettle.bentosort.family.StackKey;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.BundleItem;
 import net.minecraft.world.item.ItemStack;
 
 /** Captures game stack identity without exporting mutable stacks to the pure core. */
@@ -21,6 +22,18 @@ public final class GameStacks {
             throw new IllegalArgumentException("the stack's item is not registered");
         }
         return new StackKey(new ItemId(id.getNamespace(), id.getPath()), new Components(stack));
+    }
+
+    public static int maxStackSize(StackKey kind) {
+        if (!(kind.variant() instanceof Components components)) {
+            throw new IllegalArgumentException("a game stack limit needs a captured game kind");
+        }
+        return components.snapshot.getMaxStackSize();
+    }
+
+    public static boolean isBundle(StackKey kind) {
+        return kind.variant() instanceof Components components
+                && components.snapshot.getItem() instanceof BundleItem;
     }
 
     private static final class Components implements StackKey.Variant {

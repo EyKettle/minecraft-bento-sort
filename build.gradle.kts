@@ -42,6 +42,17 @@ loom {
     }
 }
 
+fabricApi {
+    configureTests {
+        createSourceSet.set(true)
+        modId.set("bento-sort-tests")
+        enableGameTests.set(true)
+        enableClientGameTests.set(false)
+        eula.set(true)
+        clearRunDirectory.set(false)
+    }
+}
+
 dependencies {
     minecraft("com.mojang:minecraft:${project.property("minecraft_version")}")
     implementation("net.fabricmc:fabric-loader:${project.property("loader_version")}")

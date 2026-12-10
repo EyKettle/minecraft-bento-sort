@@ -29,8 +29,9 @@ import java.util.function.ToIntFunction;
  * puts the remainder straight back where it came from; and lifting a stack out of
  * a cell leaves a hole that the cycle of stacks closes by itself.
  *
- * <p>The walk presses the primary button only. A secondary click leaves a counted
- * amount behind and carries the rest, which a layout of whole stacks never asks for.
+ * <p>Occupied exchanges use the model's captured click behavior. Whole pickup and
+ * placement into empty cells remain primary actions; a bundle exchange can use
+ * the secondary action without treating it as a counted split.
  */
 public final class ClickPlanner {
 
@@ -57,13 +58,17 @@ public final class ClickPlanner {
         if (!sameCargo(current, target)) {
             return List.of();
         }
-        CursorInventory walk = CursorInventory.holding(current.cells(), maxStackSizeOf);
+        CursorInventory walk = current.copy();
         if (walk.matches(target)) {
             return List.of();
         }
         List<Click> clicks = new ArrayList<>();
-        packIntoStacks(walk, clicks);
-        moveStacksIntoPlace(walk, target, clicks);
+        try {
+            packIntoStacks(walk, clicks);
+            moveStacksIntoPlace(walk, target, clicks);
+        } catch (UnsupportedOperationException unsafeGesture) {
+            return List.of();
+        }
         return walk.matches(target) && walk.carriedItem() == null
                 ? List.copyOf(clicks) : List.of();
     }
@@ -240,7 +245,7 @@ public final class ClickPlanner {
             if (home < 0) {
                 return;
             }
-            click(walk, clicks, Click.left(home));
+            click(walk, clicks, new Click(home, walk.exchangeButtonAt(home)));
         }
     }
 

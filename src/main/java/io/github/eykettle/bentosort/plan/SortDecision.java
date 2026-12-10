@@ -2,6 +2,7 @@ package io.github.eykettle.bentosort.plan;
 
 import io.github.eykettle.bentosort.click.Click;
 import io.github.eykettle.bentosort.click.ClickPlanner;
+import io.github.eykettle.bentosort.click.ClickRules;
 import io.github.eykettle.bentosort.click.CursorInventory;
 import io.github.eykettle.bentosort.family.StackKey;
 import io.github.eykettle.bentosort.layout.ContainerShape;
@@ -69,6 +70,12 @@ public sealed interface SortDecision {
     static SortDecision wholeContainer(List<SlotTarget.SlotState> cells, ContainerShape shape,
             LayoutSettings settings, ToIntFunction<StackKey> maxStackSizeOf,
             FrozenCells frozen) {
+        return wholeContainer(cells, shape, settings, ClickRules.ordinary(maxStackSizeOf), frozen);
+    }
+
+    static SortDecision wholeContainer(List<SlotTarget.SlotState> cells, ContainerShape shape,
+            LayoutSettings settings, ClickRules rules, FrozenCells frozen) {
+        ToIntFunction<StackKey> maxStackSizeOf = rules.limits();
         List<ItemStackSpec> contents = ContainerContents.of(cells, frozen, maxStackSizeOf);
         LayoutPlanner planner = settings.plannerFor(shape).withFrozen(frozen);
         LayoutPlanner.Result result = planner.arrange(contents);
@@ -101,7 +108,7 @@ public sealed interface SortDecision {
             freeTarget.add(target.at(cell));
         }
         ClickPlanner clickPlanner = new ClickPlanner(maxStackSizeOf);
-        CursorInventory current = CursorInventory.holding(freeNow, maxStackSizeOf);
+        CursorInventory current = CursorInventory.holding(freeNow, rules);
         SlotTarget narrowed = SlotTarget.of(1, freeTarget);
         if (clickPlanner.isSettled(current, narrowed)) {
             return new AlreadyArranged();
@@ -151,6 +158,12 @@ public sealed interface SortDecision {
      */
     static SortDecision singleRegion(List<SlotTarget.SlotState> cells, List<Integer> stripCells,
             LayoutSettings settings, ToIntFunction<StackKey> maxStackSizeOf) {
+        return singleRegion(cells, stripCells, settings, ClickRules.ordinary(maxStackSizeOf));
+    }
+
+    static SortDecision singleRegion(List<SlotTarget.SlotState> cells, List<Integer> stripCells,
+            LayoutSettings settings, ClickRules rules) {
+        ToIntFunction<StackKey> maxStackSizeOf = rules.limits();
         if (stripCells.isEmpty()) {
             return new CannotRearrange();
         }
@@ -168,7 +181,7 @@ public sealed interface SortDecision {
             stripStates.add(cells.get(cellIndex));
         }
         ClickPlanner clickPlanner = new ClickPlanner(maxStackSizeOf);
-        CursorInventory current = CursorInventory.holding(stripStates, maxStackSizeOf);
+        CursorInventory current = CursorInventory.holding(stripStates, rules);
         if (clickPlanner.isSettled(current, target.get())) {
             return new AlreadyArranged();
         }

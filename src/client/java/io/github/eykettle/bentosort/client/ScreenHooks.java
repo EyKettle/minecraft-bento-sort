@@ -1,8 +1,10 @@
 package io.github.eykettle.bentosort.client;
 
-import io.github.eykettle.bentosort.click.Click;
 import io.github.eykettle.bentosort.click.ClickButton;
 import io.github.eykettle.bentosort.click.ClickPacer;
+import io.github.eykettle.bentosort.click.ClickRules;
+import io.github.eykettle.bentosort.click.ClickStep;
+import io.github.eykettle.bentosort.click.GameClicks;
 import io.github.eykettle.bentosort.family.StackKey;
 import io.github.eykettle.bentosort.plan.FrozenCells;
 import io.github.eykettle.bentosort.plan.OpenSortGates;
@@ -14,6 +16,7 @@ import io.github.eykettle.bentosort.slots.MenuSlots;
 import io.github.eykettle.bentosort.slots.OpenedMenu;
 import io.github.eykettle.bentosort.slots.OwnedSlot;
 import io.github.eykettle.bentosort.slots.SortableArea;
+import io.github.eykettle.bentosort.stacks.GameStacks;
 import java.util.List;
 import java.util.Optional;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -57,6 +60,8 @@ final class ScreenHooks {
     private static final ClickPacer pacer = new ClickPacer();
 
     private static AbstractContainerScreen<?> runScreen;
+
+    private static boolean manualRun;
 
     private static Notice notice;
 
@@ -220,8 +225,8 @@ final class ScreenHooks {
 
         SortRequest request = SortRequest.press(sortable, hoveredCell, !strip);
         SortRun.Start start = SortRun.press(request, cells, ModConfig.settings(),
-                stack -> maxStackSizeOf(stack, menu, sortable), menu.containerId, cursorBusy,
-                ModConfig.pace(), frozenCells(sortable, menu));
+                new ClickRules(stack -> maxStackSizeOf(stack, menu, sortable), GameStacks::isBundle),
+                menu.containerId, cursorBusy, ModConfig.pace(), frozenCells(sortable, menu));
         if (start instanceof SortRun.Start.Stopped stopped) {
             if (request.announce()) {
                 notice.show(stopped.message());
@@ -232,6 +237,7 @@ final class ScreenHooks {
         SortRun.Start.Started started = (SortRun.Start.Started) start;
         run = started.run();
         runScreen = screen;
+        manualRun = true;
         drain(client, screen);
     }
 
@@ -252,8 +258,8 @@ final class ScreenHooks {
         area = sortable;
         List<SlotTarget.SlotState> cells = MenuReader.contents(sortable, menu);
         SortRun.Start start = SortRun.press(request, cells, ModConfig.settings(),
-                stack -> maxStackSizeOf(stack, menu, sortable), menu.containerId,
-                !menu.getCarried().isEmpty(), ModConfig.pace(), frozenCells(sortable, menu));
+                new ClickRules(stack -> maxStackSizeOf(stack, menu, sortable), GameStacks::isBundle),
+                menu.containerId, !menu.getCarried().isEmpty(), ModConfig.pace(), frozenCells(sortable, menu));
         if (start instanceof SortRun.Start.Stopped stopped) {
             if (request.announce()) {
                 notice.show(stopped.message());
@@ -264,6 +270,7 @@ final class ScreenHooks {
         SortRun.Start.Started started = (SortRun.Start.Started) start;
         run = started.run();
         runScreen = screen;
+        manualRun = false;
         drain(client, screen);
     }
 
@@ -290,7 +297,7 @@ final class ScreenHooks {
     private static void dispatch(Minecraft client, AbstractContainerScreen<?> screen,
             SortRun.Outcome outcome) {
         if (outcome instanceof SortRun.Outcome.Send send) {
-            sendClick(client, screen, send.click());
+            sendClick(client, screen, send.step());
             return;
         }
         if (outcome instanceof SortRun.Outcome.Finished) {
@@ -301,7 +308,7 @@ final class ScreenHooks {
             return;
         }
         if (outcome instanceof SortRun.Outcome.Notice shown) {
-            notice.show(shown.message());
+            showRunNotice(shown.message());
             forget();
         }
     }
@@ -310,16 +317,39 @@ final class ScreenHooks {
     private static void forget() {
         run = null;
         runScreen = null;
+        manualRun = false;
         area = null;
     }
 
     /** Sends one slot click to the server. */
-    private static void sendClick(Minecraft client, AbstractContainerScreen<?> screen, Click click) {
-        int slotId = area.menuIndexOf(click.cell());
-        int button = click.button() == ClickButton.LEFT ? 0 : 1;
+    private static void sendClick(Minecraft client, AbstractContainerScreen<?> screen,
+            ClickStep step) {
+        AbstractContainerMenu menu = screen.getMenu();
+        Slot slot = menu.getSlot(area.menuIndexOf(step.click().cell()));
+        if (!GameClicks.maySend(step, slot, menu.getCarried(), client.player)) {
+            cancelRun();
+            return;
+        }
+        int button = step.click().button() == ClickButton.LEFT ? 0 : 1;
         pacer.sent(run.pace());
         client.gameMode.handleContainerInput(
-                screen.getMenu().containerId, slotId, button, ContainerInput.PICKUP, client.player);
+                menu.containerId, slot.index, button, ContainerInput.PICKUP, client.player);
+        if (client.gui.screen() != screen || client.player == null
+                || client.player.containerMenu != menu
+                || !GameClicks.matchesAfter(step, slot, menu.getCarried())) {
+            cancelRun();
+        }
+    }
+
+    private static void cancelRun() {
+        showRunNotice(new SortMessages.Message("bento-sort.notice.cancelled"));
+        forget();
+    }
+
+    private static void showRunNotice(SortMessages.Message message) {
+        if (manualRun && notice != null) {
+            notice.show(message);
+        }
     }
 
     /**

@@ -2,12 +2,14 @@ package io.github.eykettle.bentosort.client;
 
 import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import io.github.eykettle.bentosort.click.ClickPace;
+import io.github.eykettle.bentosort.config.ConfigStore;
 import io.github.eykettle.bentosort.config.LayoutConfig;
+import io.github.eykettle.bentosort.deposit.DepositMode;
 import io.github.eykettle.bentosort.family.FamilyId;
 import io.github.eykettle.bentosort.family.FamilyMember;
 import io.github.eykettle.bentosort.layout.RegionWidthPolicy;
-import io.github.eykettle.bentosort.deposit.DepositMode;
 import io.github.eykettle.bentosort.plan.CompactMode;
 import java.util.ArrayList;
 import java.util.List;
@@ -17,18 +19,7 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.network.chat.Component;
 
-/**
- * The commands that change a layout configuration.
- *
- * <p>A family list is a table, and a table does not fit on a screen built out of
- * sliders. So the two kinds of setting are changed by two means: a value that is one
- * of a few choices belongs on a config screen, and a list of families belongs in a
- * command that names one family at a time and in order.
- *
- * <p>Every command reports what it changed. A player who adds a family and reads
- * nothing back cannot tell whether they typed the id the game agreed with, and the
- * next thing they do is open the JSON to check.
- */
+/** Commands change the same store as the screen and report whether it persisted. */
 final class Commands {
 
     private Commands() {
@@ -36,67 +27,63 @@ final class Commands {
 
     static void register() {
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, context) ->
-                dispatcher.register(ClientCommands.literal("bentosort")
-                        .then(ClientCommands.literal("width")
-                                .then(ClientCommands.argument("policy", StringArgumentType.word())
-                                        .executes(ctx -> setWidth(
-                                                ctx.getSource(),
-                                                StringArgumentType.getString(ctx, "policy")))))
-                        .then(ClientCommands.literal("pace")
-                                .then(ClientCommands.argument("pace", StringArgumentType.word())
-                                        .executes(ctx -> setPace(
-                                                ctx.getSource(),
-                                                StringArgumentType.getString(ctx, "pace")))))
-                        .then(ClientCommands.literal("compact")
-                                .then(ClientCommands.argument("mode", StringArgumentType.word())
-                                        .executes(ctx -> setCompact(
-                                                ctx.getSource(),
-                                                StringArgumentType.getString(ctx, "mode")))))
-                        .then(ClientCommands.literal("sort-on-open")
-                                .then(ClientCommands.argument("on", BoolArgumentType.bool())
-                                        .executes(ctx -> setSortOnOpen(ctx.getSource(),
-                                                BoolArgumentType.getBool(ctx, "on")))))
-                        .then(ClientCommands.literal("deposit-mode")
-                                .then(ClientCommands.argument("mode", StringArgumentType.word())
-                                        .executes(ctx -> setDepositMode(
-                                                ctx.getSource(),
-                                                StringArgumentType.getString(ctx, "mode")))))
-                        .then(ClientCommands.literal("sort-unknown")
-                                .then(ClientCommands.argument("on", BoolArgumentType.bool())
-                                        .executes(ctx -> setSortUnknown(ctx.getSource(),
-                                                BoolArgumentType.getBool(ctx, "on")))))
-                        .then(ClientCommands.literal("guard-bundles")
-                                .then(ClientCommands.argument("on", BoolArgumentType.bool())
-                                        .executes(ctx -> setGuardBundles(ctx.getSource(),
-                                                BoolArgumentType.getBool(ctx, "on")))))
-                        .then(ClientCommands.literal("family")
-                                .then(ClientCommands.literal("list")
-                                        .executes(ctx -> listFamilies(ctx.getSource())))
-                                .then(ClientCommands.literal("add")
-                                        .then(ClientCommands.argument("id", StringArgumentType.word())
-                                                .executes(ctx -> addFamily(ctx.getSource(),
-                                                        StringArgumentType.getString(ctx, "id")))))
-                                .then(ClientCommands.literal("remove")
-                                        .then(ClientCommands.argument("id", StringArgumentType.word())
-                                                .executes(ctx -> removeFamily(ctx.getSource(),
-                                                        StringArgumentType.getString(ctx, "id")))))
-                                .then(ClientCommands.literal("member")
-                                        .then(ClientCommands.argument("id",
-                                                        StringArgumentType.word())
-                                                .then(ClientCommands.argument("member",
-                                                                StringArgumentType.greedyString())
-                                                        .executes(ctx -> addMember(ctx.getSource(),
-                                                                StringArgumentType.getString(
-                                                                        ctx, "id"),
-                                                                StringArgumentType.getString(
-                                                                        ctx, "member")))))))
-                        .then(ClientCommands.literal("reload")
-                                .executes(ctx -> reload(ctx.getSource())))
-                        .then(ClientCommands.literal("config")
-                                .executes(ctx -> openConfig(ctx.getSource())))));
+                dispatcher.register(root(ModConfig.store())));
     }
 
-    private static int setWidth(FabricClientCommandSource source, String written) {
+    static LiteralArgumentBuilder<FabricClientCommandSource> root(ConfigStore store) {
+        return ClientCommands.literal("bentosort")
+                .then(ClientCommands.literal("width")
+                        .then(ClientCommands.argument("policy", StringArgumentType.word())
+                                .executes(ctx -> setWidth(ctx.getSource(),
+                                        StringArgumentType.getString(ctx, "policy"), store))))
+                .then(ClientCommands.literal("pace")
+                        .then(ClientCommands.argument("pace", StringArgumentType.word())
+                                .executes(ctx -> setPace(ctx.getSource(),
+                                        StringArgumentType.getString(ctx, "pace"), store))))
+                .then(ClientCommands.literal("compact")
+                        .then(ClientCommands.argument("mode", StringArgumentType.word())
+                                .executes(ctx -> setCompact(ctx.getSource(),
+                                        StringArgumentType.getString(ctx, "mode"), store))))
+                .then(ClientCommands.literal("sort-on-open")
+                        .then(ClientCommands.argument("on", BoolArgumentType.bool())
+                                .executes(ctx -> setSortOnOpen(ctx.getSource(),
+                                        BoolArgumentType.getBool(ctx, "on"), store))))
+                .then(ClientCommands.literal("deposit-mode")
+                        .then(ClientCommands.argument("mode", StringArgumentType.word())
+                                .executes(ctx -> setDepositMode(ctx.getSource(),
+                                        StringArgumentType.getString(ctx, "mode"), store))))
+                .then(ClientCommands.literal("sort-unknown")
+                        .then(ClientCommands.argument("on", BoolArgumentType.bool())
+                                .executes(ctx -> setSortUnknown(ctx.getSource(),
+                                        BoolArgumentType.getBool(ctx, "on"), store))))
+                .then(ClientCommands.literal("guard-bundles")
+                        .then(ClientCommands.argument("on", BoolArgumentType.bool())
+                                .executes(ctx -> setGuardBundles(ctx.getSource(),
+                                        BoolArgumentType.getBool(ctx, "on"), store))))
+                .then(ClientCommands.literal("family")
+                        .then(ClientCommands.literal("list")
+                                .executes(ctx -> listFamilies(ctx.getSource(), store)))
+                        .then(ClientCommands.literal("add")
+                                .then(ClientCommands.argument("id", StringArgumentType.word())
+                                        .executes(ctx -> addFamily(ctx.getSource(),
+                                                StringArgumentType.getString(ctx, "id"), store))))
+                        .then(ClientCommands.literal("remove")
+                                .then(ClientCommands.argument("id", StringArgumentType.word())
+                                        .executes(ctx -> removeFamily(ctx.getSource(),
+                                                StringArgumentType.getString(ctx, "id"), store))))
+                        .then(ClientCommands.literal("member")
+                                .then(ClientCommands.argument("id", StringArgumentType.word())
+                                        .then(ClientCommands.argument("member", StringArgumentType.greedyString())
+                                                .executes(ctx -> addMember(ctx.getSource(),
+                                                        StringArgumentType.getString(ctx, "id"),
+                                                        StringArgumentType.getString(ctx, "member"), store))))))
+                .then(ClientCommands.literal("reload")
+                        .executes(ctx -> reload(ctx.getSource(), store)))
+                .then(ClientCommands.literal("config")
+                        .executes(ctx -> openConfig(ctx.getSource())));
+    }
+
+    private static int setWidth(FabricClientCommandSource source, String written, ConfigStore store) {
         RegionWidthPolicy policy;
         try {
             policy = RegionWidthPolicy.valueOf(written.toUpperCase(Locale.ROOT));
@@ -105,12 +92,11 @@ final class Commands {
                     RegionWidthPolicy.GREEDY + ", " + RegionWidthPolicy.EVEN));
             return 0;
         }
-        ModConfig.replace(ModConfig.current().withWidthPolicy(policy));
-        source.sendFeedback(Component.translatable("bento-sort.command.width-set", policy.name()));
-        return 1;
+        return ConfigFeedback.command(source, store.replace(store.current().withWidthPolicy(policy)),
+                Component.translatable("bento-sort.command.width-set", policy.name()));
     }
 
-    private static int setPace(FabricClientCommandSource source, String written) {
+    private static int setPace(FabricClientCommandSource source, String written, ConfigStore store) {
         ClickPace pace;
         try {
             pace = ClickPace.valueOf(written.toUpperCase(Locale.ROOT));
@@ -119,52 +105,42 @@ final class Commands {
                     ClickPace.INSTANT + ", " + ClickPace.PACED));
             return 0;
         }
-        ModConfig.replace(ModConfig.current().withPace(pace));
-        source.sendFeedback(Component.translatable("bento-sort.command.pace-set", pace.name()));
-        return 1;
+        return ConfigFeedback.command(source, store.replace(store.current().withPace(pace)),
+                Component.translatable("bento-sort.command.pace-set", pace.name()));
     }
 
-    private static int setSortOnOpen(FabricClientCommandSource source, boolean on) {
-        ModConfig.replace(ModConfig.current().withSortOnOpen(on));
-        source.sendFeedback(Component.translatable(
-                on ? "bento-sort.command.sort-on-open-on"
+    private static int setSortOnOpen(FabricClientCommandSource source, boolean on, ConfigStore store) {
+        return ConfigFeedback.command(source, store.replace(store.current().withSortOnOpen(on)),
+                Component.translatable(on ? "bento-sort.command.sort-on-open-on"
                         : "bento-sort.command.sort-on-open-off"));
-        return 1;
     }
 
-    private static int setDepositMode(FabricClientCommandSource source, String written) {
+    private static int setDepositMode(FabricClientCommandSource source, String written, ConfigStore store) {
         DepositMode mode;
         try {
             mode = DepositMode.valueOf(written.toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
             source.sendError(Component.translatable("bento-sort.command.unknown-deposit-mode",
-                    written, DepositMode.ALWAYS + ", " + DepositMode.PERFORMANCE + ", "
-                            + DepositMode.OFF));
+                    written, DepositMode.ALWAYS + ", " + DepositMode.PERFORMANCE + ", " + DepositMode.OFF));
             return 0;
         }
-        ModConfig.replace(ModConfig.current().withDepositMode(mode));
-        source.sendFeedback(Component.translatable("bento-sort.command.deposit-mode-set",
-                mode.name()));
-        return 1;
+        return ConfigFeedback.command(source, store.replace(store.current().withDepositMode(mode)),
+                Component.translatable("bento-sort.command.deposit-mode-set", mode.name()));
     }
 
-    private static int setSortUnknown(FabricClientCommandSource source, boolean on) {
-        ModConfig.replace(ModConfig.current().withSortUnknownMenus(on));
-        source.sendFeedback(Component.translatable(
-                on ? "bento-sort.command.sort-unknown-on"
+    private static int setSortUnknown(FabricClientCommandSource source, boolean on, ConfigStore store) {
+        return ConfigFeedback.command(source, store.replace(store.current().withSortUnknownMenus(on)),
+                Component.translatable(on ? "bento-sort.command.sort-unknown-on"
                         : "bento-sort.command.sort-unknown-off"));
-        return 1;
     }
 
-    private static int setGuardBundles(FabricClientCommandSource source, boolean on) {
-        ModConfig.replace(ModConfig.current().withGuardBundles(on));
-        source.sendFeedback(Component.translatable(
-                on ? "bento-sort.command.guard-bundles-on"
+    private static int setGuardBundles(FabricClientCommandSource source, boolean on, ConfigStore store) {
+        return ConfigFeedback.command(source, store.replace(store.current().withGuardBundles(on)),
+                Component.translatable(on ? "bento-sort.command.guard-bundles-on"
                         : "bento-sort.command.guard-bundles-off"));
-        return 1;
     }
 
-    private static int setCompact(FabricClientCommandSource source, String written) {
+    private static int setCompact(FabricClientCommandSource source, String written, ConfigStore store) {
         CompactMode compact;
         try {
             compact = CompactMode.valueOf(written.toUpperCase(Locale.ROOT));
@@ -173,13 +149,12 @@ final class Commands {
                     CompactMode.AUTO + ", " + CompactMode.FAMILY + ", " + CompactMode.ALL));
             return 0;
         }
-        ModConfig.replace(ModConfig.current().withCompact(compact));
-        source.sendFeedback(Component.translatable("bento-sort.command.compact-set", compact.name()));
-        return 1;
+        return ConfigFeedback.command(source, store.replace(store.current().withCompact(compact)),
+                Component.translatable("bento-sort.command.compact-set", compact.name()));
     }
 
-    private static int listFamilies(FabricClientCommandSource source) {
-        List<LayoutConfig.FamilyEntry> families = ModConfig.current().families();
+    private static int listFamilies(FabricClientCommandSource source, ConfigStore store) {
+        List<LayoutConfig.FamilyEntry> families = store.current().families();
         if (families.isEmpty()) {
             source.sendFeedback(Component.translatable("bento-sort.command.no-families"));
             return 0;
@@ -192,8 +167,8 @@ final class Commands {
         return families.size();
     }
 
-    private static int addFamily(FabricClientCommandSource source, String id) {
-        LayoutConfig config = ModConfig.current();
+    private static int addFamily(FabricClientCommandSource source, String id, ConfigStore store) {
+        LayoutConfig config = store.current();
         for (LayoutConfig.FamilyEntry existing : config.families()) {
             if (existing.id().value().equals(id)) {
                 source.sendError(Component.translatable("bento-sort.command.family-exists", id));
@@ -202,26 +177,22 @@ final class Commands {
         }
         List<LayoutConfig.FamilyEntry> families = new ArrayList<>(config.families());
         families.add(new LayoutConfig.FamilyEntry(FamilyId.of(id), List.of()));
-        ModConfig.replace(config.withFamilies(families));
-        source.sendFeedback(Component.translatable("bento-sort.command.family-added", id,
-                families.size()));
-        return 1;
+        return ConfigFeedback.command(source, store.replace(config.withFamilies(families)),
+                Component.translatable("bento-sort.command.family-added", id, families.size()));
     }
 
-    private static int removeFamily(FabricClientCommandSource source, String id) {
-        LayoutConfig config = ModConfig.current();
+    private static int removeFamily(FabricClientCommandSource source, String id, ConfigStore store) {
+        LayoutConfig config = store.current();
         List<LayoutConfig.FamilyEntry> families = new ArrayList<>(config.families());
-        boolean removed = families.removeIf(family -> family.id().value().equals(id));
-        if (!removed) {
+        if (!families.removeIf(family -> family.id().value().equals(id))) {
             source.sendError(Component.translatable("bento-sort.command.no-such-family", id));
             return 0;
         }
-        ModConfig.replace(config.withFamilies(families));
-        source.sendFeedback(Component.translatable("bento-sort.command.family-removed", id));
-        return 1;
+        return ConfigFeedback.command(source, store.replace(config.withFamilies(families)),
+                Component.translatable("bento-sort.command.family-removed", id));
     }
 
-    private static int addMember(FabricClientCommandSource source, String id, String member) {
+    private static int addMember(FabricClientCommandSource source, String id, String member, ConfigStore store) {
         FamilyMember parsed;
         try {
             parsed = FamilyMember.parse(member.strip());
@@ -229,38 +200,27 @@ final class Commands {
             source.sendError(Component.translatable("bento-sort.command.invalid-member", member));
             return 0;
         }
-        LayoutConfig config = ModConfig.current();
+        LayoutConfig config = store.current();
         List<LayoutConfig.FamilyEntry> families = new ArrayList<>(config.families());
         for (int index = 0; index < families.size(); index++) {
             LayoutConfig.FamilyEntry family = families.get(index);
             if (!family.id().value().equals(id)) {
                 continue;
             }
-            String selector = parsed.selectorKey();
-            if (family.members().stream().anyMatch(existing -> existing.selectorKey().equals(selector))) {
-                source.sendError(Component.translatable("bento-sort.command.member-exists",
-                        member, id));
+            if (family.members().stream().anyMatch(existing -> existing.selectorKey().equals(parsed.selectorKey()))) {
+                source.sendError(Component.translatable("bento-sort.command.member-exists", member, id));
                 return 0;
             }
             List<FamilyMember> members = new ArrayList<>(family.members());
             members.add(parsed);
             families.set(index, new LayoutConfig.FamilyEntry(family.id(), members));
-            ModConfig.replace(config.withFamilies(families));
-            source.sendFeedback(Component.translatable("bento-sort.command.member-added",
-                    member, id));
-            return 1;
+            return ConfigFeedback.command(source, store.replace(config.withFamilies(families)),
+                    Component.translatable("bento-sort.command.member-added", member, id));
         }
         source.sendError(Component.translatable("bento-sort.command.no-such-family", id));
         return 0;
     }
 
-    /**
-     * Opens the settings screen.
-     *
-     * <p>A command is the way in because the mod list is not a dependency: a player
-     * who installed the mod without a launcher-side mod menu still has to be able to
-     * reach the one setting that is a choice rather than a list.
-     */
     private static int openConfig(FabricClientCommandSource source) {
         if (!OptionalScreens.open(null)) {
             source.sendError(Component.translatable("bento-sort.command.no-config-screen"));
@@ -269,8 +229,8 @@ final class Commands {
         return 1;
     }
 
-    private static int reload(FabricClientCommandSource source) {
-        List<String> problems = ModConfig.load();
+    private static int reload(FabricClientCommandSource source, ConfigStore store) {
+        List<String> problems = store.load();
         if (problems.isEmpty()) {
             source.sendFeedback(Component.translatable("bento-sort.command.reloaded"));
             return 1;

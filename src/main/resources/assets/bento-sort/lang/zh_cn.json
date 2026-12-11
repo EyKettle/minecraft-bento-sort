@@ -11,6 +11,7 @@
   "bento-sort.notice.no-grid": "这些槽位拼不成方格",
   "bento-sort.notice.cancelled": "整理已取消",
   "bento-sort.notice.config-problem": "配置未能完整读取：%s",
+  "bento-sort.notice.config-session-only": "仅在本次会话生效，未能保存：%s",
   "bento-sort.command.unknown-policy": "未知的宽度策略「%s」，可用的是 %s",
   "bento-sort.command.width-set": "宽度策略已设为 %s",
   "bento-sort.command.no-families": "没有配置任何系列",

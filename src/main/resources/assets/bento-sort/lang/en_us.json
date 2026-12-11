@@ -11,6 +11,7 @@
   "bento-sort.notice.no-grid": "These slots do not form a grid",
   "bento-sort.notice.cancelled": "Sort cancelled",
   "bento-sort.notice.config-problem": "Config not fully read: %s",
+  "bento-sort.notice.config-session-only": "Applied for this session only; not saved: %s",
   "bento-sort.command.unknown-policy": "Unknown width policy \"%s\"; the known ones are %s",
   "bento-sort.command.width-set": "Width policy set to %s",
   "bento-sort.command.no-families": "No families are configured",

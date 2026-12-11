@@ -1,6 +1,7 @@
 package io.github.eykettle.bentosort.client;
 
 import io.github.eykettle.bentosort.click.ClickPace;
+import io.github.eykettle.bentosort.config.ConfigStore;
 import io.github.eykettle.bentosort.config.FamilyLines;
 import io.github.eykettle.bentosort.config.LayoutConfig;
 import io.github.eykettle.bentosort.deposit.DepositMode;
@@ -9,6 +10,8 @@ import io.github.eykettle.bentosort.plan.CompactMode;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 import me.shedaniel.clothconfig2.api.ConfigBuilder;
 import me.shedaniel.clothconfig2.api.ConfigCategory;
 import me.shedaniel.clothconfig2.api.ConfigEntryBuilder;
@@ -62,7 +65,13 @@ final class ConfigScreen {
 
     /** The screen, with the current configuration already in it. */
     static Screen build(Screen parent) {
-        LayoutConfig current = ModConfig.current();
+        return builder(parent, ModConfig.store(), ConfigFeedback::screen).build();
+    }
+
+    static ConfigBuilder builder(Screen parent, ConfigStore store,
+            Consumer<ConfigStore.SaveResult> feedback) {
+        LayoutConfig current = store.current();
+        LayoutConfig defaults = LayoutConfig.defaults();
         ConfigBuilder builder = ConfigBuilder.create()
                 .setParentScreen(parent)
                 .setTitle(Component.translatable("bento-sort.config.title"));
@@ -74,7 +83,7 @@ final class ConfigScreen {
         Choices widths = new Choices("width-policy");
         general.addEntry(entries
                 .startEnumSelector(widths.title(), RegionWidthPolicy.class, current.widthPolicy())
-                .setDefaultValue(() -> RegionWidthPolicy.GREEDY)
+                .setDefaultValue(defaults::widthPolicy)
                 .setEnumNameProvider(widths::labelOf)
                 .setTooltip(widths.helpFor(RegionWidthPolicy.values()))
                 .setSaveConsumer(chosen::set)
@@ -84,7 +93,7 @@ final class ConfigScreen {
         Choices paces = new Choices("pace");
         general.addEntry(entries
                 .startEnumSelector(paces.title(), ClickPace.class, current.pace())
-                .setDefaultValue(() -> ClickPace.INSTANT)
+                .setDefaultValue(defaults::pace)
                 .setEnumNameProvider(paces::labelOf)
                 .setTooltip(paces.helpFor(ClickPace.values()))
                 .setSaveConsumer(pace::set)
@@ -94,7 +103,7 @@ final class ConfigScreen {
         Choices compactModes = new Choices("compact");
         general.addEntry(entries
                 .startEnumSelector(compactModes.title(), CompactMode.class, current.compact())
-                .setDefaultValue(() -> CompactMode.AUTO)
+                .setDefaultValue(defaults::compact)
                 .setEnumNameProvider(compactModes::labelOf)
                 .setTooltip(compactModes.helpFor(CompactMode.values()))
                 .setSaveConsumer(compact::set)
@@ -105,7 +114,7 @@ final class ConfigScreen {
                 .startBooleanToggle(
                         Component.translatable("bento-sort.config.sort-on-open"),
                         current.sortOnOpen())
-                .setDefaultValue(false)
+                .setDefaultValue(defaults.sortOnOpen())
                 .setTooltip(Component.translatable("bento-sort.config.sort-on-open.tooltip"))
                 .setSaveConsumer(sortOnOpen::set)
                 .build());
@@ -114,7 +123,7 @@ final class ConfigScreen {
         Choices depositModes = new Choices("deposit-mode");
         general.addEntry(entries
                 .startEnumSelector(depositModes.title(), DepositMode.class, current.depositMode())
-                .setDefaultValue(() -> DepositMode.OFF)
+                .setDefaultValue(defaults::depositMode)
                 .setEnumNameProvider(depositModes::labelOf)
                 .setTooltip(depositModes.helpFor(DepositMode.values()))
                 .setSaveConsumer(depositMode::set)
@@ -125,7 +134,7 @@ final class ConfigScreen {
                 .startBooleanToggle(
                         Component.translatable("bento-sort.config.sort-unknown"),
                         current.sortUnknownMenus())
-                .setDefaultValue(true)
+                .setDefaultValue(defaults.sortUnknownMenus())
                 .setTooltip(Component.translatable("bento-sort.config.sort-unknown.tooltip"))
                 .setSaveConsumer(sortUnknown::set)
                 .build());
@@ -135,7 +144,7 @@ final class ConfigScreen {
                 .startBooleanToggle(
                         Component.translatable("bento-sort.config.guard-bundles"),
                         current.guardBundles())
-                .setDefaultValue(true)
+                .setDefaultValue(defaults.guardBundles())
                 .setTooltip(Component.translatable("bento-sort.config.guard-bundles.tooltip"))
                 .setSaveConsumer(guardBundles::set)
                 .build());
@@ -145,7 +154,7 @@ final class ConfigScreen {
                 .startStrList(
                         Component.translatable("bento-sort.config.families"),
                         familyLines.get())
-                .setDefaultValue(List.of())
+                .setDefaultValue(FamilyLines.writeAll(defaults.families()))
                 .setExpanded(true)
                 .setAddButtonTooltip(Component.translatable("bento-sort.config.families.add"))
                 .setRemoveButtonTooltip(Component.translatable("bento-sort.config.families.remove"))
@@ -153,7 +162,7 @@ final class ConfigScreen {
                 .setSaveConsumer(lines -> familyLines.set(List.copyOf(lines)))
                 .build());
 
-        builder.setSavingRunnable(() -> {
+        builder.setSavingRunnable(saving(store, () -> {
             // Invalid members are warnings in the list tooltip so valid entries can still save.
             List<LayoutConfig.FamilyEntry> families =
                     FamilyLines.read(familyLines.get(), new ArrayList<>());
@@ -165,9 +174,14 @@ final class ConfigScreen {
                     .withSortUnknownMenus(sortUnknown.get())
                     .withGuardBundles(guardBundles.get())
                     .withFamilies(families);
-            ModConfig.replace(next);
-        });
-        return builder.build();
+            return next;
+        }, feedback));
+        return builder;
+    }
+
+    static Runnable saving(ConfigStore store, Supplier<LayoutConfig> next,
+            Consumer<ConfigStore.SaveResult> feedback) {
+        return () -> feedback.accept(store.replace(next.get()));
     }
 
     private static Optional<Component[]> familyTooltip(List<String> lines) {

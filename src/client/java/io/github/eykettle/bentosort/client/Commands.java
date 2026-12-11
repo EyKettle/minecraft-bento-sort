@@ -52,6 +52,14 @@ final class Commands {
                         .then(ClientCommands.argument("mode", StringArgumentType.word())
                                 .executes(ctx -> setDepositMode(ctx.getSource(),
                                         StringArgumentType.getString(ctx, "mode"), store))))
+                .then(ClientCommands.literal("differential-sort")
+                        .then(ClientCommands.argument("on", BoolArgumentType.bool())
+                                .executes(ctx -> setDifferentialSort(ctx.getSource(),
+                                        BoolArgumentType.getBool(ctx, "on"), store))))
+                .then(ClientCommands.literal("always-deposit")
+                        .then(ClientCommands.argument("on", BoolArgumentType.bool())
+                                .executes(ctx -> setAlwaysDeposit(ctx.getSource(),
+                                        BoolArgumentType.getBool(ctx, "on"), store))))
                 .then(ClientCommands.literal("sort-unknown")
                         .then(ClientCommands.argument("on", BoolArgumentType.bool())
                                 .executes(ctx -> setSortUnknown(ctx.getSource(),
@@ -126,6 +134,22 @@ final class Commands {
         }
         return ConfigFeedback.command(source, store.replace(store.current().withDepositMode(mode)),
                 Component.translatable("bento-sort.command.deposit-mode-set", mode.name()));
+    }
+
+    private static int setDifferentialSort(FabricClientCommandSource source, boolean on,
+            ConfigStore store) {
+        return ConfigFeedback.command(source,
+                store.replace(store.current().withDifferentialSort(on)),
+                Component.translatable(on ? "bento-sort.command.differential-sort-on"
+                        : "bento-sort.command.differential-sort-off"));
+    }
+
+    private static int setAlwaysDeposit(FabricClientCommandSource source, boolean on,
+            ConfigStore store) {
+        return ConfigFeedback.command(source,
+                store.replace(store.current().withAlwaysDeposit(on)),
+                Component.translatable(on ? "bento-sort.command.always-deposit-on"
+                        : "bento-sort.command.always-deposit-off"));
     }
 
     private static int setSortUnknown(FabricClientCommandSource source, boolean on, ConfigStore store) {

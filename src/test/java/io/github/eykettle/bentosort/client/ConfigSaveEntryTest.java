@@ -247,6 +247,119 @@ class ConfigSaveEntryTest {
     }
 
     @Test
+    void theTwoNewCommandsChangeAndPersistOnlyTheirOwnOption() throws Exception {
+        Path file = oldFile();
+        ConfigStore store = new ConfigStore(() -> file, item -> Set.of());
+        Capture capture = new Capture();
+        var dispatcher = dispatcher(store);
+        var source = capture.source();
+        assertEquals(1, dispatcher.execute("bentosort always-deposit true", source));
+        assertFalse(store.current().differentialSort());
+        assertTrue(store.current().alwaysDeposit());
+        assertEquals(1, dispatcher.execute("bentosort differential-sort true", source));
+        assertTrue(store.current().differentialSort());
+        assertTrue(store.current().alwaysDeposit());
+        assertEquals(1, dispatcher.execute("bentosort always-deposit false", source));
+        assertTrue(store.current().differentialSort());
+        assertFalse(store.current().alwaysDeposit());
+        assertEquals(DepositMode.OFF, store.current().depositMode());
+        assertEquals(List.of("bento-sort.command.always-deposit-on",
+                "bento-sort.command.differential-sort-on", "bento-sort.command.always-deposit-off"),
+                keys(capture.feedback));
+        assertTrue(capture.errors.isEmpty());
+        LayoutConfig.Parsed read = LayoutConfig.parse(Files.readString(file, StandardCharsets.UTF_8));
+        assertTrue(read.isClean());
+        assertEquals(store.current(), read.config());
+    }
+
+    @Test
+    void oldCommandsKeepBothNewOptions() throws Exception {
+        Path file = oldFile();
+        ConfigStore store = new ConfigStore(() -> file, item -> Set.of());
+        assertTrue(store.replace(LayoutConfig.defaults().withDifferentialSort(true)
+                .withAlwaysDeposit(true)).persisted());
+        var dispatcher = dispatcher(store);
+        Capture capture = new Capture();
+        var source = capture.source();
+        for (String command : List.of("width EVEN", "pace PACED", "compact FAMILY",
+                "sort-on-open true", "deposit-mode ALWAYS", "sort-unknown false",
+                "guard-bundles false", "family add metal", "family member metal iron_ingot",
+                "family remove metal")) {
+            assertEquals(1, dispatcher.execute("bentosort " + command, source), command);
+            assertTrue(store.current().differentialSort(), command);
+            assertTrue(store.current().alwaysDeposit(), command);
+        }
+        assertTrue(capture.errors.isEmpty());
+        assertEquals(store.current(), LayoutConfig.parse(Files.readString(file, StandardCharsets.UTF_8)).config());
+    }
+
+    @Test
+    void failedNewCommandSavesKeepBothSessionOptionsAndOldBytes() throws Exception {
+        Path file = oldFile();
+        ConfigStore store = failingStore(file);
+        Capture capture = new Capture();
+        var dispatcher = dispatcher(store);
+        var source = capture.source();
+        assertEquals(1, dispatcher.execute("bentosort differential-sort true", source));
+        assertEquals(1, dispatcher.execute("bentosort always-deposit true", source));
+        assertTrue(store.current().differentialSort());
+        assertTrue(store.current().alwaysDeposit());
+        assertTrue(capture.feedback.isEmpty());
+        assertEquals(List.of("bento-sort.notice.config-session-only",
+                "bento-sort.notice.config-session-only"), keys(capture.errors));
+        assertOldFile(file);
+    }
+
+    @Test
+    void theScreenSavingFactoryPersistsTheTwoOptionsIndependently() throws Exception {
+        Path file = oldFile();
+        ConfigStore store = new ConfigStore(() -> file, item -> Set.of());
+        LayoutConfig expected = LayoutConfig.defaults().withDifferentialSort(true).withAlwaysDeposit(false);
+        List<ConfigStore.SaveResult> results = new ArrayList<>();
+        ConfigScreen.saving(store, () -> expected, results::add).run();
+        assertEquals(List.of(ConfigStore.Saved.INSTANCE), results);
+        LayoutConfig.Parsed read = LayoutConfig.parse(Files.readString(file, StandardCharsets.UTF_8));
+        assertTrue(read.isClean());
+        assertEquals(expected, read.config());
+        assertEquals(expected, store.current());
+    }
+
+    @Test
+    void failedScreenSaveKeepsTheChosenOptionsForThisSessionOnly() throws Exception {
+        Path file = oldFile();
+        ConfigStore store = failingStore(file);
+        LayoutConfig expected = LayoutConfig.defaults().withDifferentialSort(false).withAlwaysDeposit(true);
+        List<Component> notices = new ArrayList<>();
+        ConfigScreen.saving(store, () -> expected,
+                result -> notices.add(ConfigFeedback.message(
+                        assertInstanceOf(ConfigStore.SessionOnly.class, result)))).run();
+        assertEquals(List.of("bento-sort.notice.config-session-only"), keys(notices));
+        assertEquals(expected, store.current());
+        assertOldFile(file);
+    }
+
+    @Test
+    void bothLanguagesProvideIndependentDepositOptionText() throws Exception {
+        for (String language : List.of("en_us", "zh_cn")) {
+            try (var stream = getClass().getResourceAsStream("/assets/bento-sort/lang/" + language + ".json")) {
+                assertNotNull(stream, language);
+                JsonObject text = JsonParser.parseString(new String(stream.readAllBytes(),
+                        StandardCharsets.UTF_8)).getAsJsonObject();
+                for (String key : List.of("bento-sort.config.differential-sort",
+                        "bento-sort.config.differential-sort.tooltip", "bento-sort.config.always-deposit",
+                        "bento-sort.config.always-deposit.tooltip", "bento-sort.command.differential-sort-on",
+                        "bento-sort.command.differential-sort-off", "bento-sort.command.always-deposit-on",
+                        "bento-sort.command.always-deposit-off")) {
+                    assertTrue(text.has(key), language + ":" + key);
+                    assertFalse(text.get(key).getAsString().isBlank(), key);
+                }
+                String always = text.get("bento-sort.config.always-deposit").getAsString();
+                assertNotEquals(always, text.get("bento-sort.config.deposit-mode.choice.always").getAsString());
+            }
+        }
+    }
+
+    @Test
     void bothLanguagesProvideThePersistenceFailureMessage() throws IOException {
         for (String language : List.of("en_us", "zh_cn")) {
             try (var stream = getClass().getResourceAsStream("/assets/bento-sort/lang/" + language + ".json")) {

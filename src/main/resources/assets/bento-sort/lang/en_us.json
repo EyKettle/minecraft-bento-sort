@@ -77,5 +77,13 @@
   "bento-sort.command.guard-bundles-on": "Bundles and shulker boxes now stay where they are",
   "bento-sort.command.guard-bundles-off": "Bundles and shulker boxes are now sorted like any other item",
   "bento-sort.config.guard-bundles": "Bundles and shulker boxes stay where they are",
-  "bento-sort.config.guard-bundles.tooltip": "On, a slot holding a bundle or shulker box keeps it through a sort. Off, that slot is sorted like any other."
+  "bento-sort.config.guard-bundles.tooltip": "On, a slot holding a bundle or shulker box keeps it through a sort. Off, that slot is sorted like any other.",
+  "bento-sort.config.differential-sort": "Differential sorting on deposit",
+  "bento-sort.config.differential-sort.tooltip": "Sort the whole chest when you Shift-deposit items.",
+  "bento-sort.config.always-deposit": "Always deposit",
+  "bento-sort.config.always-deposit.tooltip": "Use the original Shift transfer when the chest cannot hold the whole stack.",
+  "bento-sort.command.differential-sort-on": "Differential sorting on deposit is now on",
+  "bento-sort.command.differential-sort-off": "Differential sorting on deposit is now off",
+  "bento-sort.command.always-deposit-on": "Confirmed capacity exhaustion now permits one original Shift transfer",
+  "bento-sort.command.always-deposit-off": "Confirmed capacity exhaustion now refuses the transfer with a notice"
 }

@@ -129,6 +129,26 @@ final class ConfigScreen {
                 .setSaveConsumer(depositMode::set)
                 .build());
 
+        Slot<Boolean> differentialSort = new Slot<>(current.differentialSort());
+        general.addEntry(entries
+                .startBooleanToggle(
+                        Component.translatable("bento-sort.config.differential-sort"),
+                        current.differentialSort())
+                .setDefaultValue(defaults.differentialSort())
+                .setTooltip(Component.translatable("bento-sort.config.differential-sort.tooltip"))
+                .setSaveConsumer(differentialSort::set)
+                .build());
+
+        Slot<Boolean> alwaysDeposit = new Slot<>(current.alwaysDeposit());
+        general.addEntry(entries
+                .startBooleanToggle(
+                        Component.translatable("bento-sort.config.always-deposit"),
+                        current.alwaysDeposit())
+                .setDefaultValue(defaults.alwaysDeposit())
+                .setTooltip(Component.translatable("bento-sort.config.always-deposit.tooltip"))
+                .setSaveConsumer(alwaysDeposit::set)
+                .build());
+
         Slot<Boolean> sortUnknown = new Slot<>(current.sortUnknownMenus());
         general.addEntry(entries
                 .startBooleanToggle(
@@ -171,6 +191,8 @@ final class ConfigScreen {
                     .withCompact(compact.get())
                     .withSortOnOpen(sortOnOpen.get())
                     .withDepositMode(depositMode.get())
+                    .withDifferentialSort(differentialSort.get())
+                    .withAlwaysDeposit(alwaysDeposit.get())
                     .withSortUnknownMenus(sortUnknown.get())
                     .withGuardBundles(guardBundles.get())
                     .withFamilies(families);

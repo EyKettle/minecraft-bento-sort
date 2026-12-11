@@ -2,6 +2,8 @@ package io.github.eykettle.bentosort.client;
 
 import io.github.eykettle.bentosort.click.ClickPace;
 import io.github.eykettle.bentosort.config.ConfigStore;
+import io.github.eykettle.bentosort.config.LayoutConfig;
+import io.github.eykettle.bentosort.deposit.DifferentialDepositPolicy;
 import io.github.eykettle.bentosort.plan.ItemGroups;
 import io.github.eykettle.bentosort.plan.LayoutSettings;
 import java.util.List;
@@ -35,6 +37,12 @@ final class ModConfig {
 
     static boolean guardBundles() {
         return STORE.current().guardBundles();
+    }
+
+    static DifferentialDepositPolicy.Options depositOptions() {
+        LayoutConfig current = STORE.current();
+        return new DifferentialDepositPolicy.Options(
+                current.differentialSort(), current.alwaysDeposit());
     }
 
     static List<String> load() {

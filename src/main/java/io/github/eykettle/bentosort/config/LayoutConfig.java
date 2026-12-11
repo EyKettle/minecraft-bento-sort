@@ -54,7 +54,9 @@ public record LayoutConfig(
         boolean resolveByTable,
         boolean resolveByName,
         List<String> tagPrefixes,
-        List<FamilyEntry> families) {
+        List<FamilyEntry> families,
+        boolean differentialSort,
+        boolean alwaysDeposit) {
 
     private static final String KEY_WIDTH_POLICY = "widthPolicy";
     private static final String KEY_PACE = "pace";
@@ -63,6 +65,8 @@ public record LayoutConfig(
     private static final String KEY_DEPOSIT_MODE = "depositMode";
     private static final String KEY_SORT_UNKNOWN = "sortUnknownMenus";
     private static final String KEY_GUARD_BUNDLES = "guardBundles";
+    private static final String KEY_DIFFERENTIAL_SORT = "differentialSort";
+    private static final String KEY_ALWAYS_DEPOSIT = "alwaysDeposit";
     private static final String KEY_RESOLVERS = "resolvers";
     private static final String KEY_TAG_PREFIXES = "tagPrefixes";
     private static final String KEY_FAMILIES = "families";
@@ -88,11 +92,22 @@ public record LayoutConfig(
         families = List.copyOf(families);
     }
 
+    /** Older callers leave both new opt-ins at the fresh-install defaults. */
+    public LayoutConfig(RegionWidthPolicy widthPolicy, ClickPace pace, CompactMode compact,
+            boolean sortOnOpen, DepositMode depositMode, boolean sortUnknownMenus,
+            boolean guardBundles, boolean resolveByTag, boolean resolveByTable,
+            boolean resolveByName, List<String> tagPrefixes, List<FamilyEntry> families) {
+        this(widthPolicy, pace, compact, sortOnOpen, depositMode, sortUnknownMenus,
+                guardBundles, resolveByTag, resolveByTable, resolveByName, tagPrefixes,
+                families, defaults().differentialSort(), defaults().alwaysDeposit());
+    }
+
     /** The configuration a fresh install reads. */
     public static LayoutConfig defaults() {
         return new LayoutConfig(
                 RegionWidthPolicy.GREEDY, ClickPace.INSTANT, CompactMode.AUTO, false,
-                DepositMode.OFF, true, true, false, false, true, List.of(), List.of());
+                DepositMode.OFF, true, true, false, false, true, List.of(), List.of(),
+                false, false);
     }
 
     /** A family whose ordered members drive both matching and persistence. */
@@ -162,6 +177,10 @@ public record LayoutConfig(
                 readBoolean(root, KEY_SORT_UNKNOWN, fallback.sortUnknownMenus(), problems);
         boolean guardBundles =
                 readBoolean(root, KEY_GUARD_BUNDLES, fallback.guardBundles(), problems);
+        boolean differentialSort =
+                readBoolean(root, KEY_DIFFERENTIAL_SORT, fallback.differentialSort(), problems);
+        boolean alwaysDeposit =
+                readBoolean(root, KEY_ALWAYS_DEPOSIT, fallback.alwaysDeposit(), problems);
 
         boolean byTag = fallback.resolveByTag();
         boolean byTable = fallback.resolveByTable();
@@ -200,7 +219,7 @@ public record LayoutConfig(
         return new Parsed(
                 new LayoutConfig(widthPolicy, pace, compact, sortOnOpen, depositMode,
                         sortUnknownMenus, guardBundles, byTag, byTable, byName, tagPrefixes,
-                        families),
+                        families, differentialSort, alwaysDeposit),
                 problems);
     }
 
@@ -467,6 +486,8 @@ public record LayoutConfig(
         root.addProperty(KEY_DEPOSIT_MODE, depositMode.name());
         root.addProperty(KEY_SORT_UNKNOWN, sortUnknownMenus);
         root.addProperty(KEY_GUARD_BUNDLES, guardBundles);
+        root.addProperty(KEY_DIFFERENTIAL_SORT, differentialSort);
+        root.addProperty(KEY_ALWAYS_DEPOSIT, alwaysDeposit);
         JsonArray resolvers = new JsonArray();
         if (resolveByTag) {
             resolvers.add(TAG);
@@ -497,58 +518,75 @@ public record LayoutConfig(
     /**
      * The same configuration with one setting changed.
      *
-     * <p>A command changes one field and has to say what the other eight are. Naming
+     * <p>A command changes one field and has to keep the other answers. Naming
      * them at every call site is how a command that forgets to carry one setting
      * silently resets it, so each change goes through one place that carries them all.
      */
     /** This configuration with the width policy replaced, every other answer kept. */
     public LayoutConfig withWidthPolicy(RegionWidthPolicy policy) {
         return new LayoutConfig(policy, pace, compact, sortOnOpen, depositMode, sortUnknownMenus,
-                guardBundles, resolveByTag, resolveByTable, resolveByName, tagPrefixes, families);
+                guardBundles, resolveByTag, resolveByTable, resolveByName, tagPrefixes, families,
+                differentialSort, alwaysDeposit);
     }
 
     /** This configuration with the click pace replaced, every other answer kept. */
     public LayoutConfig withPace(ClickPace next) {
         return new LayoutConfig(widthPolicy, next, compact, sortOnOpen, depositMode,
                 sortUnknownMenus, guardBundles, resolveByTag, resolveByTable, resolveByName,
-                tagPrefixes, families);
+                tagPrefixes, families, differentialSort, alwaysDeposit);
     }
 
     /** This configuration with the compactness replaced, every other answer kept. */
     public LayoutConfig withCompact(CompactMode next) {
         return new LayoutConfig(widthPolicy, pace, next, sortOnOpen, depositMode, sortUnknownMenus,
-                guardBundles, resolveByTag, resolveByTable, resolveByName, tagPrefixes, families);
+                guardBundles, resolveByTag, resolveByTable, resolveByName, tagPrefixes, families,
+                differentialSort, alwaysDeposit);
     }
 
     /** This configuration with sort-on-open replaced, every other answer kept. */
     public LayoutConfig withSortOnOpen(boolean on) {
         return new LayoutConfig(widthPolicy, pace, compact, on, depositMode, sortUnknownMenus,
-                guardBundles, resolveByTag, resolveByTable, resolveByName, tagPrefixes, families);
+                guardBundles, resolveByTag, resolveByTable, resolveByName, tagPrefixes, families,
+                differentialSort, alwaysDeposit);
     }
 
     /** This configuration with the deposit mode replaced, every other answer kept. */
     public LayoutConfig withDepositMode(DepositMode mode) {
         return new LayoutConfig(widthPolicy, pace, compact, sortOnOpen, mode, sortUnknownMenus,
-                guardBundles, resolveByTag, resolveByTable, resolveByName, tagPrefixes, families);
+                guardBundles, resolveByTag, resolveByTable, resolveByName, tagPrefixes, families,
+                differentialSort, alwaysDeposit);
     }
 
     /** This configuration with the unknown-menu switch replaced, every other answer kept. */
     public LayoutConfig withSortUnknownMenus(boolean on) {
         return new LayoutConfig(widthPolicy, pace, compact, sortOnOpen, depositMode, on,
-                guardBundles, resolveByTag, resolveByTable, resolveByName, tagPrefixes, families);
+                guardBundles, resolveByTag, resolveByTable, resolveByName, tagPrefixes, families,
+                differentialSort, alwaysDeposit);
     }
 
     /** This configuration with the container-item guard replaced, every other answer kept. */
     public LayoutConfig withGuardBundles(boolean on) {
         return new LayoutConfig(widthPolicy, pace, compact, sortOnOpen, depositMode,
                 sortUnknownMenus, on, resolveByTag, resolveByTable, resolveByName, tagPrefixes,
-                families);
+                families, differentialSort, alwaysDeposit);
     }
 
     /** This configuration with the family list replaced, every other answer kept. */
     public LayoutConfig withFamilies(List<FamilyEntry> next) {
         return new LayoutConfig(widthPolicy, pace, compact, sortOnOpen, depositMode,
                 sortUnknownMenus, guardBundles, resolveByTag, resolveByTable, resolveByName,
-                tagPrefixes, next);
+                tagPrefixes, next, differentialSort, alwaysDeposit);
+    }
+
+    public LayoutConfig withDifferentialSort(boolean on) {
+        return new LayoutConfig(widthPolicy, pace, compact, sortOnOpen, depositMode,
+                sortUnknownMenus, guardBundles, resolveByTag, resolveByTable, resolveByName,
+                tagPrefixes, families, on, alwaysDeposit);
+    }
+
+    public LayoutConfig withAlwaysDeposit(boolean on) {
+        return new LayoutConfig(widthPolicy, pace, compact, sortOnOpen, depositMode,
+                sortUnknownMenus, guardBundles, resolveByTag, resolveByTable, resolveByName,
+                tagPrefixes, families, differentialSort, on);
     }
 }

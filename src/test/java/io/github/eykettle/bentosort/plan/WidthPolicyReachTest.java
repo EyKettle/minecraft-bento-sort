@@ -3,8 +3,11 @@ package io.github.eykettle.bentosort.plan;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.eykettle.bentosort.click.ClickPace;
+import io.github.eykettle.bentosort.click.CursorInventory;
 import io.github.eykettle.bentosort.family.FamilyId;
 import io.github.eykettle.bentosort.family.FamilyMembership;
 import io.github.eykettle.bentosort.family.FamilyResolverChain;
@@ -14,6 +17,8 @@ import io.github.eykettle.bentosort.layout.ContainerShape;
 import io.github.eykettle.bentosort.layout.RegionLayout;
 import io.github.eykettle.bentosort.layout.RegionWidthPolicy;
 import io.github.eykettle.bentosort.deposit.DepositMode;
+import io.github.eykettle.bentosort.slots.OwnedSlot;
+import io.github.eykettle.bentosort.slots.SortableArea;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -86,40 +91,71 @@ class WidthPolicyReachTest {
     }
 
     @Test
-    void theAvailableRegionCountFollowsThePolicy() {
+    void anEmptyContainerIsAlreadyArrangedUnderBothPolicies() {
         ContainerShape sevenWide = new ContainerShape(7, 2);
         List<SlotTarget.SlotState> contents = container(14);
-
-        // Four families of items, each one full stack, so every family wants a
-        // region of its own: two columns of two rows fit six of them under either
-        // cut, so the two policies differ in what a column holds rather than in
-        // how many regions exist. What must not happen is the count being taken
-        // from a cut the settings did not ask for.
         SortDecision greedy = SortDecision.wholeContainer(contents, sevenWide,
                 settings(RegionWidthPolicy.GREEDY), SIXTY_FOUR, FrozenCells.none());
         SortDecision even = SortDecision.wholeContainer(contents, sevenWide,
                 settings(RegionWidthPolicy.EVEN), SIXTY_FOUR, FrozenCells.none());
-
         assertInstanceOf(SortDecision.AlreadyArranged.class, greedy);
         assertInstanceOf(SortDecision.AlreadyArranged.class, even);
-        assertEquals(settings(RegionWidthPolicy.GREEDY).layoutOf(sevenWide).regionCount(),
-                settings(RegionWidthPolicy.EVEN).layoutOf(sevenWide).regionCount(),
-                "this container is cut into the same number of columns either way");
     }
 
     @Test
     void aStripIsReadFromTheCutThePlayerChose() {
-        ContainerShape sevenWide = new ContainerShape(7, 1);
-        RegionLayout greedy = settings(RegionWidthPolicy.GREEDY).layoutOf(sevenWide);
-        RegionLayout even = settings(RegionWidthPolicy.EVEN).layoutOf(sevenWide);
+        List<OwnedSlot> slots = new ArrayList<>();
+        for (int column = 0; column < 7; column++) {
+            for (int row = 0; row < 2; row++) {
+                slots.add(new OwnedSlot(100 + column * 2 + row,
+                        8 + column * 18, 18 + row * 18, 1, row * 7 + column, true));
+            }
+        }
+        SortableArea area = SortableArea.of(slots, 1, -1).orElseThrow();
+        int hovered = area.grid().cellIndexOf(113);
+        assertEquals(13, hovered);
+        assertEquals(113, area.menuIndexOf(hovered));
+        LayoutSettings greedy = settings(RegionWidthPolicy.GREEDY);
+        LayoutSettings even = settings(RegionWidthPolicy.EVEN);
+        assertEquals(List.of(13), SortRun.stripAt(area, hovered, greedy).orElseThrow().cellIndices());
+        assertEquals(List.of(12, 13), SortRun.stripAt(area, hovered, even).orElseThrow().cellIndices());
 
-        // A one-row container hands every cell its own region under either policy,
-        // so the strip lookup cannot differ here; what it must do is answer for the
-        // cell it was given rather than for a cell next to it.
-        assertEquals(0, greedy.regionContaining(0).orElseThrow().ordinal());
-        assertEquals(6, greedy.regionContaining(6).orElseThrow().ordinal());
-        assertEquals(0, even.regionContaining(0).orElseThrow().ordinal());
-        assertEquals(6, even.regionContaining(6).orElseThrow().ordinal());
+        List<SlotTarget.SlotState> contents = container(14);
+        contents.set(12, stack("minecraft:dirt", 64));
+        contents.set(13, stack("minecraft:coal", 64));
+        List<SlotTarget.SlotState> before = List.copyOf(contents);
+        SortRequest request = SortRequest.press(area, hovered, false);
+        var unchanged = assertInstanceOf(SortRun.Start.Stopped.class,
+                SortRun.press(request, contents, greedy, SIXTY_FOUR, 1, false,
+                        ClickPace.INSTANT, FrozenCells.none()));
+        assertEquals("bento-sort.notice.already-arranged", unchanged.message().key());
+        SortRun run = assertInstanceOf(SortRun.Start.Started.class,
+                SortRun.press(request, contents, even, SIXTY_FOUR, 1, false,
+                        ClickPace.INSTANT, FrozenCells.none())).run();
+        CursorInventory walk = CursorInventory.holding(contents, SIXTY_FOUR);
+        boolean finished = false;
+        int sent = 0;
+        for (int step = 0; step < contents.size() * 64 * 4; step++) {
+            var outcome = run.step(1, true, true);
+            if (outcome instanceof SortRun.Outcome.Send send) {
+                assertTrue(List.of(12, 13).contains(send.click().cell()));
+                walk.apply(send.click());
+                sent++;
+            } else {
+                assertInstanceOf(SortRun.Outcome.Finished.class, outcome);
+                finished = true;
+                break;
+            }
+        }
+        assertTrue(finished);
+        assertTrue(sent > 0);
+        assertEquals(0, walk.carriedCount());
+        assertNull(walk.carriedItem());
+        List<SlotTarget.SlotState> expected = new ArrayList<>(before);
+        expected.set(12, stack("minecraft:coal", 64));
+        expected.set(13, stack("minecraft:dirt", 64));
+        assertEquals(expected, walk.cells());
+        assertEquals(before, contents);
     }
 
     @Test

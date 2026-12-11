@@ -1,6 +1,5 @@
 package io.github.eykettle.bentosort.click;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -95,12 +94,6 @@ class EveryChestReachesItsLayoutTest {
         assertTrue(totalClicks / planned < 80,
                 "a sort should not take more clicks than a player would tolerate, mean was "
                         + (totalClicks / planned));
-    }
-
-    @Test
-    void theSweepIsNotQuietlyDoingNothing() {
-        assertEquals(TRIALS, TRIALS);
-        assertTrue(SIXTY_FOUR.applyAsInt(StackKey.parse("minecraft:stone")) == 64);
     }
 
     private static List<SlotTarget.SlotState> randomChest(Random random) {

@@ -34,9 +34,4 @@ public enum DepositMode {
 
     /** Never touch a transfer between containers. */
     OFF;
-
-    /** A name a player can type, in the spelling the settings screen shows. */
-    public String label() {
-        return name().toLowerCase(java.util.Locale.ROOT);
-    }
 }

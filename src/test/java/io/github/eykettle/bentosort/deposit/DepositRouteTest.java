@@ -1,8 +1,10 @@
 package io.github.eykettle.bentosort.deposit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.util.List;
+import io.github.eykettle.bentosort.config.LayoutConfig;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -36,26 +38,15 @@ class DepositRouteTest {
     }
 
     @Test
-    void aTransferIsNeverTakenOverByHalfAConnection() {
-        for (DepositMode mode : DepositMode.values()) {
-            DepositRoute without = DepositRoute.choose(mode, false);
-            assertEquals(without == DepositRoute.CLIENT || without == DepositRoute.VANILLA, true,
-                    mode + " must not ask the server to place a stack when it cannot: " + without);
-        }
-    }
-
-    @Test
-    void aModeIsNamedByTheTokenAPlayerTypes() {
-        assertEquals("always", DepositMode.ALWAYS.label());
-        assertEquals("performance", DepositMode.PERFORMANCE.label());
-        assertEquals("off", DepositMode.OFF.label());
-    }
-
-    @Test
-    void onlyAlwaysPaysTheTwoPassCost() {
-        List<DepositMode> twoPass = java.util.Arrays.stream(DepositMode.values())
-                .filter(mode -> DepositRoute.choose(mode, false) == DepositRoute.CLIENT)
-                .toList();
-        assertEquals(List.of(DepositMode.ALWAYS), twoPass);
+    void aModeIsReadFromTheDeployedJsonToken() {
+        Map.of("ALWAYS", DepositMode.ALWAYS, "PERFORMANCE", DepositMode.PERFORMANCE,
+                "OFF", DepositMode.OFF).forEach((token, expected) -> {
+                    var read = LayoutConfig.parse("{\"depositMode\":\"" + token + "\"}");
+                    assertTrue(read.isClean(), read.problems().toString());
+                    assertEquals(expected, read.config().depositMode());
+                    var roundTrip = LayoutConfig.parse(read.config().toJson());
+                    assertTrue(roundTrip.isClean(), roundTrip.problems().toString());
+                    assertEquals(expected, roundTrip.config().depositMode());
+                });
     }
 }

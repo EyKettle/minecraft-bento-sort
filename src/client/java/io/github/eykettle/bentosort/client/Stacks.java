@@ -34,11 +34,6 @@ final class Stacks {
         return GameStacks.keyOf(stack);
     }
 
-    /** How many of this stack fit in one cell. */
-    static int maxStackSizeOf(ItemStack stack) {
-        return stack.getMaxStackSize();
-    }
-
     /**
      * The tags this stack's item belongs to, as {@code namespace:path} strings.
      *

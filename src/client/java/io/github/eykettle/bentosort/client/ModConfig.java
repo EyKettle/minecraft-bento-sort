@@ -2,7 +2,6 @@ package io.github.eykettle.bentosort.client;
 
 import io.github.eykettle.bentosort.click.ClickPace;
 import io.github.eykettle.bentosort.config.ConfigStore;
-import io.github.eykettle.bentosort.config.LayoutConfig;
 import io.github.eykettle.bentosort.plan.ItemGroups;
 import io.github.eykettle.bentosort.plan.LayoutSettings;
 import java.util.List;
@@ -26,10 +25,6 @@ final class ModConfig {
         STORE.usePages(source);
     }
 
-    static ItemGroups pages() {
-        return STORE.pages();
-    }
-
     static LayoutSettings settings() {
         return STORE.settings();
     }
@@ -42,19 +37,8 @@ final class ModConfig {
         return STORE.current().guardBundles();
     }
 
-    static List<String> problems() {
-        return STORE.problems();
-    }
-
     static List<String> load() {
         return STORE.load();
     }
 
-    static ConfigStore.SaveResult replace(LayoutConfig next) {
-        return STORE.replace(next);
-    }
-
-    static LayoutConfig current() {
-        return STORE.current();
-    }
 }

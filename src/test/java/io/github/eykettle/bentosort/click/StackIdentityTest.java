@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.eykettle.bentosort.family.StackKey;
-import io.github.eykettle.bentosort.plan.ItemStackSpec;
 import io.github.eykettle.bentosort.plan.SlotTarget;
 import java.util.List;
 import java.util.function.ToIntFunction;
@@ -92,17 +91,4 @@ class StackIdentityTest {
         assertFalse(walk.itemAt(1).isPlain());
     }
 
-    @Test
-    @DisplayName("the same item in two variants occupies two regions, not one folded family")
-    void twoVariantsTakeTwoGroupsWhenKeptApart() {
-        StackKey plain = StackKey.parse("minecraft:diamond_pickaxe");
-        StackKey worn = new StackKey(plain.item(), "damage=200");
-        List<ItemStackSpec> contents = List.of(
-                new ItemStackSpec(plain, 1, 1),
-                new ItemStackSpec(worn, 1, 1));
-
-        // Grouping keys off the stack, so the two variants never share a group
-        // even at the loosest level a caller could ask for by item name.
-        assertEquals(2, contents.stream().map(ItemStackSpec::stack).distinct().count());
-    }
 }

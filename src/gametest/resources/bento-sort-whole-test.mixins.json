@@ -1,0 +1,11 @@
+{
+  "required": true,
+  "minVersion": "0.8.7",
+  "package": "io.github.eykettle.bentosort.deposit.whole.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "mixins": [
+    "BlockEntityChangeDeferral", "CompoundContainerAccessor", "ChestStockAccessor",
+    "NativeSlotWriteProbe", "NativeBlockPublishProbe"
+  ],
+  "injectors": {"defaultRequire": 1}
+}

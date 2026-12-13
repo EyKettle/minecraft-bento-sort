@@ -3,8 +3,13 @@
   "id": "bento-sort-tests",
   "version": "1.0.0",
   "environment": "*",
+  "mixins": ["bento-sort-whole-test.mixins.json"],
   "entrypoints": {
-    "fabric-gametest": ["io.github.eykettle.bentosort.gametest.BundleExchangeTests"]
+    "fabric-gametest": [
+      "io.github.eykettle.bentosort.gametest.BundleExchangeTests",
+      "io.github.eykettle.bentosort.gametest.WholeDepositTests",
+      "io.github.eykettle.bentosort.gametest.WholeDepositAuthorityTests"
+    ]
   },
   "depends": {
     "bento-sort": "*",

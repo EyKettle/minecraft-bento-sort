@@ -9,9 +9,9 @@ import net.minecraft.resources.Identifier;
 /**
  * Entry point of the client half of Bento Sort.
  *
- * <p>The mod is client-only: it reads a container's slots out of the menu the player
- * already has open and sends ordinary slot clicks back, so a server needs nothing
- * installed for it to work.
+ * <p>Container sorting keeps its client-only path through ordinary slot clicks.
+ * Optional server support adds direct managed deposits and the negotiated,
+ * opt-in whole-box transfer without removing that client-only behavior.
  *
  * <p>Two bindings are registered rather than one, so the game's own controls screen
  * can show and change both. They both start on R, and the control key tells them
@@ -44,6 +44,7 @@ public final class BentoSortClient implements ClientModInitializer {
                 () -> sortAll));
         ScreenHooks.install();
         ScreenHooks.loadConfig();
+        DifferentialDeposits.install();
         Commands.register();
     }
 

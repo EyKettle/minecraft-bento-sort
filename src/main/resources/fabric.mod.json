@@ -23,7 +23,10 @@
     "fabricloader": ">=0.20.1",
     "fabric-api": "*"
   },
-  "mixins": [{"config": "bento-sort.mixins.json", "environment": "client"}],
+  "mixins": [
+    {"config": "bento-sort.mixins.json", "environment": "client"},
+    "bento-sort-whole.mixins.json"
+  ],
   "accessWidener": "bento-sort.accesswidener",
   "suggests": {
     "cloth-config": ">=26.3",

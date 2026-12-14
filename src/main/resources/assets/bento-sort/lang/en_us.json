@@ -10,6 +10,7 @@
   "bento-sort.notice.no-strip": "Point at a slot to sort its strip",
   "bento-sort.notice.no-grid": "These slots do not form a grid",
   "bento-sort.notice.cancelled": "Sort cancelled",
+  "bento-sort.notice.deposit-capacity": "Not enough room for the entire incoming stack",
   "bento-sort.notice.config-problem": "Config not fully read: %s",
   "bento-sort.notice.config-session-only": "Applied for this session only; not saved: %s",
   "bento-sort.command.unknown-policy": "Unknown width policy \"%s\"; the known ones are %s",

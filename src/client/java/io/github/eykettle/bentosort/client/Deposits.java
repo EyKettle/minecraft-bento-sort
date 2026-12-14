@@ -31,6 +31,9 @@ public final class Deposits {
     }
 
     public static void quickMove(AbstractContainerScreen<?> screen, Slot source, Runnable vanilla) {
+        if (DifferentialDeposits.quickMove(screen, source, vanilla)) {
+            return;
+        }
         LayoutSettings settings = ModConfig.settings();
         if (settings.depositMode() == DepositMode.OFF) {
             vanilla.run();

@@ -5,6 +5,7 @@ import io.github.eykettle.bentosort.deposit.DepositRequest;
 import io.github.eykettle.bentosort.deposit.DepositService;
 import io.github.eykettle.bentosort.deposit.PredictedDepositPayload;
 import io.github.eykettle.bentosort.deposit.RegionDepositPayload;
+import io.github.eykettle.bentosort.deposit.whole.WholeDepositNetworking;
 import java.util.Optional;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
@@ -30,6 +31,7 @@ public final class BentoSortServer implements ModInitializer {
         ServerPlayNetworking.registerGlobalReceiver(RegionDepositPayload.TYPE,
                 (payload, context) -> handlePrediction(payload.prediction(), Optional.of(payload),
                         context.player()));
+        WholeDepositNetworking.register();
     }
 
     private static void handle(DepositPayload payload, ServerPlayer player) {

@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicLong;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.inventory.Slot;
@@ -16,8 +17,9 @@ import net.minecraft.world.item.ItemStack;
 /** A per-player native session; it never computes another layout or trusts destination cargo. */
 public final class WholeDepositServer {
     private static final System.Logger LOGGER = System.getLogger(WholeDepositServer.class.getName());
+    // A delayed request cannot acquire the same epoch after a player/service instance is replaced.
+    private static final AtomicLong EPOCHS = new AtomicLong(1);
     private final ServerPlayer player;
-    private long nextEpoch = 1;
     private Session session;
     private boolean applying;
 
@@ -39,11 +41,12 @@ public final class WholeDepositServer {
             Session current = session;
             if (current == null || current.ticket != hello.ticket()
                     || !current.view.sameStructure(view.get())) {
-                if (nextEpoch == Long.MAX_VALUE) {
+                long epoch = EPOCHS.getAndUpdate(value -> value == Long.MAX_VALUE ? value : value + 1);
+                if (epoch == Long.MAX_VALUE) {
                     close();
                     return unsupported(hello);
                 }
-                current = new Session(view.get(), hello.ticket(), nextEpoch++);
+                current = new Session(view.get(), hello.ticket(), epoch);
                 session = current;
             }
             // A renewed offer is an ordered barrier after the original transfer, not its prediction.

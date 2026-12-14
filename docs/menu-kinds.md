@@ -1,63 +1,50 @@
-# What a screen is
+# Containers and sorting
 
-A screen with slots in it is one of four things, and only one of them is something
-this mod may rearrange. Deciding which is the first thing every path asks, so the
-answer comes from one place.
+Bento Sort chooses an eligible storage or inventory area, so a recipe's working
+slots keep their purpose.
 
-## The four
+[Configuration][config] · [Managed deposit][deposit]
 
-| Kind | What it is | What this mod does |
-| --- | --- | --- |
-| Storage | A chest, barrel, shulker box, hopper, dispenser, dropper | Sort it |
-| Crafting | A grid or a set of inputs whose order means something | Leave it alone |
-| Player's own | The inventory screen, and the creative item picker | Sort it, hotbar and offhand excepted |
-| Unknown | A menu from another mod that names no type | Sort it if the player allowed that, otherwise leave it alone |
+[config]: configuration.md
+[deposit]: managed-deposit.md
 
-## Where the answer comes from
+## Eligible areas
 
-A menu declares its type, and the type is a registry entry, so its name is data the
-game itself publishes. `MenuType` holds twenty-five of them, and each one is already
-classified by what the game does with it:
+| Area | Behavior |
+| --- | --- |
+| Storage, such as a chest, barrel, shulker box, hopper, dispenser or dropper | Sort the storage area. |
+| Player inventory | Sort the twenty-seven main inventory cells; the hotbar, armor and offhand keep their positions. |
+| Known crafting and working interfaces | Leave their recipe, input and output layout to Minecraft. |
+| Unknown modded menu | Sort an eligible area when `sortUnknownMenus` is enabled; otherwise leave it to the menu. |
 
-- Storage: `generic_9x1` through `generic_9x6`, `generic_3x3`, `shulker_box`, `hopper`.
-- Crafting: `crafting`, `crafter_3x3`, `anvil`, `smithing`, `grindstone`, `loom`,
-  `cartography_table`, `stonecutter`, `enchantment`, `merchant`, `beacon`,
-  `brewing_stand`, `furnace`, `blast_furnace`, `smoker`, `lectern`.
+Minecraft's known crafting tables, crafters, furnaces, anvils, smithing, brewing,
+trading and other working interfaces are outside the rearrangement area. A
+furnace item stored in a chest is ordinary cargo; it is different from the
+furnace's working screen.
 
-That list is not a copy of a decision made elsewhere: it is the registry's own
-membership, and a menu this mod has never seen cannot join it by accident. What the
-table adds is the classification, which the registry does not carry.
+The creative item palette is not the player's storage. Sorting the player's
+inventory uses its eligible inventory cells, not the palette or crafting grid.
 
-Two menus name no type at all — the player's inventory screen and the creative item
-picker. Both build with a null `MenuType`, and asking either one for its type throws.
-They are also the only two that do, so "no type" is not a shrug: it identifies the
-player's own inventory, which the player may sort but which no other screen in the
-game is.
+## Choose the target
 
-A menu whose type is not in the table belongs to another mod. Its slots are usually a
-container, since that is what a mod's machine mostly is, and it is sorted on that
-assumption — but the assumption is the player's to make, which is why the setting
-exists and why it is on by default.
+Point at storage or the player's inventory to select that container for `R`.
+With the pointer over no slot, an external storage screen defaults to storage.
+`Ctrl+R` selects the region under the pointer.
 
-## Which container of a screen
+On the player's own inventory screen, the target is the main inventory grid.
+Pointing at its crafting cells does not turn them into storage.
 
-A storage screen holds two containers: the block's, and the player's. A player
-sorting a chest means the chest, so the container is the one under the pointer, or —
-with the pointer over nothing — the one that is not the player's.
+## Modded containers
 
-The player's own inventory screen holds two containers as well, and one of them is a
-crafting grid. Pointing at that grid does not make it the target: the screen is the
-player's inventory, so the inventory is what gets sorted.
+The unknown-menu option is permission to consider an eligible area, not a promise
+that every custom menu is supported. Bento Sort needs identifiable storage and
+slot layout. A custom menu's name does not establish which of its slots are safe
+to rearrange.
 
-The slots that take part in a player's inventory are the twenty-seven main cells. The
-hotbar is left out: its order is muscle memory, and rearranging it deletes a position
-the player had learned. The offhand slot is left out because it is drawn beside the
-armour slots rather than in the grid; including it would turn a rectangle into
-something that is not one.
+The optional differential-deposit path has a narrower native 27/54-cell chest
+scope than manual sorting. See [managed deposit][deposit] for its capabilities
+and fallback modes.
 
-## What ordering the slots means
-
-Some screens hold a container whose slot order is itself an instruction: a crafting
-grid, a smithing template, the three input slots of a loom. Those screens are already
-excluded by kind, so this mod never has to ask the question a second time. The kind
-is the answer, and the slot order is why the kind matters.
+The bundle/shulker-box guard fixes occupied cells rather than removing their
+regions from the layout. Other items can still use the region's remaining
+eligible cells.

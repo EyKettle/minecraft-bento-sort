@@ -1,56 +1,82 @@
 # Bento Sort
 
-Gives items of the same kind one region of three cells and lets nothing else
-inside it, so they stay together instead of spreading across a row.
+Keeps related items together in vertical regions. Press one key to arrange a
+container, or use managed deposit to put incoming items where they belong.
 
-Press `R` to sort the whole container, `Ctrl+R` for just the region under your
-pointer. Bento Sort works on the client alone.
+[Configuration][config] · [Container scope][containers] · [Managed deposit][deposit] · [Changelog][changes]
 
-## Categories
+[config]: docs/configuration.md
+[containers]: docs/menu-kinds.md
+[deposit]: docs/managed-deposit.md
+[changes]: CHANGELOG.md
+[downloads]: https://github.com/EyKettle/minecraft-bento-sort/releases
+[modrinth]: https://modrinth.com/project/iJTD58tC
+[fabric]: https://docs.fabricmc.net/players/installing-mods
+[fabric-api]: https://modrinth.com/mod/fabric-api
+[issues]: https://github.com/EyKettle/minecraft-bento-sort/issues
+[license]: LICENSE
 
-A container is cut into three-cell regions, filled column by column. The layout
-can leave a gap to keep a group together in one column. When a container cannot
-hold every item type at one region each, the whole container compresses one
-level at a time: items of one family share a region, then items on one of the
-game's category pages share one. Order is never shuffled to make room.
+## Install
 
-Configured tags and family tables take priority. With name-based grouping on,
-built-in families such as maps, banners and workstations are checked before the
-item's name. At the tightest setting, creative inventory categories can group
-items such as grass blocks and dirt.
+Download a release from [GitHub Releases][downloads] or [Modrinth][modrinth] that
+matches your Minecraft version. This branch targets **Minecraft Java Edition
+26.3**, **Fabric Loader 0.20.1 or later**, and the matching **Fabric API**.
 
-Screens this mod does not recognise are sorted too, since a mod's machine is
-usually a container. A crafting table, a furnace, an anvil and the rest of the
-screens whose slot order carries a recipe are left alone.
+Put the regular Bento Sort JAR and [Fabric API][fabric-api] in your instance's
+`mods` folder, then launch its Fabric profile. See the [Fabric installation
+guide][fabric] if you need to set up that profile. Use one Bento Sort version at a
+time; a sources JAR is for developers, not installation.
+
+Container sorting works with Bento Sort on the client alone. Installing it on a
+server also supplies managed-deposit capabilities to compatible clients.
+
+Cloth Config supplies the settings screen; Mod Menu supplies its mod-list button.
+Both are optional, and commands or the configuration file remain available
+without them. Mouse Tweaks is optional and adds supported Shift-drag and wheel
+integration.
+
+Features marked **Unreleased** in the [changelog][changes] describe this branch,
+not an already published download.
+
+## Start sorting
+
+- Press `R` to sort the selected container.
+- Press `Ctrl+R` to sort the region under the pointer.
+- Change both bindings in Minecraft's Controls screen.
+
+The layout fills regions vertically. By default it keeps item kinds apart while
+space allows, then folds related kinds into families or category groups when
+necessary. [Configuration][config] controls the region widths, compacting and
+family rules.
+
+The bundle and shulker-box guard keeps those items in place by default.
+[Container scope][containers] explains working slots, the player's inventory and
+modded menus.
 
 ## Managed deposit
 
-Turn on managed deposit to put items in their regions when transferring them
-from your inventory into storage. Shift-click, Shift-drag with Mouse Tweaks and
-wheel pushes use the same layout. See [modes and server support](docs/managed-deposit.md).
+Managed deposit is off by default. Choose direct placement or follow-up sorting
+when you want to arrange incoming items. The unreleased differential option can
+arrange a supported chest as each Shift deposit arrives.
 
-## Dependencies
+Use the [managed-deposit guide][deposit] to choose a mode for your client/server
+setup and understand the capacity option.
 
-Fabric API is required. Cloth Config backs the settings screen and Mod Menu the
-button that opens it; both are optional. Mouse Tweaks is also optional.
+## Build from source
 
-On a dedicated server, Bento Sort answers direct deposit requests.
-
-## Development
-
-Tests run before a push leaves the machine. Enable the hook once per clone:
+Use Java 25 and the included Gradle wrapper:
 
 ```sh
-# The hook is checked in but Git does not run it until it is pointed at.
-git config core.hooksPath .githooks
+./gradlew assemble
 ```
 
-Build and test:
+On Windows, use `gradlew.bat assemble`. The installable JAR is in `build/libs/`;
+choose the regular JAR rather than the `-sources` JAR.
 
-```sh
-./gradlew build
-```
+## Help and license
 
-A version tag publishes to GitHub and Modrinth. Nothing else starts CI.
+Report a problem through [GitHub Issues][issues], including your Minecraft,
+loader and mod versions and the action that produced it. Remove private details
+from any logs you choose to share.
 
-The roadmap is in [docs/roadmap.md](docs/roadmap.md).
+Bento Sort is distributed under the [MIT License][license].

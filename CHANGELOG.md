@@ -1,9 +1,25 @@
 # Changelog
 
-Every release has a heading here, and the release workflow refuses to build a tag
-that does not have one. The section under a heading is what the GitHub Release
-shows, so it is written for a player deciding whether to update rather than as a
-list of commits.
+User-visible changes by version. Released sections describe published versions;
+the Unreleased section describes this branch and is not a release announcement.
+
+## [Unreleased]
+
+### Added
+
+- Opt-in differential sorting for Shift deposits into a supported native chest,
+  using the same whole-box layout settings as manual sorting.
+- An independent Always deposit option that uses the original Shift transfer
+  when the complete incoming stack does not fit. Both options default to off.
+
+### Fixed
+
+- More consistent paced click timing and grouping for stacks with equal item data.
+- Container selection handles reordered slot layouts and distinguishes the player
+  inventory from unknown modded menus.
+- Bundles can be moved with the guard off while keeping their contents.
+- When saving a setting fails, commands and the settings screen report the error;
+  the new choice remains usable for that session.
 
 ## [0.3.0] — 2026-12-08
 

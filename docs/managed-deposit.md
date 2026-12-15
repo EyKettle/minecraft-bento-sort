@@ -32,8 +32,7 @@ for working slots and the guard.
 
 ## Differential sorting on deposit
 
-**Unreleased branch feature:** this section describes the [unreleased
-changes][changes], not an already published download.
+This option is available in [Bento Sort 0.3.1][changes].
 
 Enable **Differential sorting on deposit** (`differentialSort`) to arrange the
 whole chest as each Shift deposit arrives. It is off by default and needs a

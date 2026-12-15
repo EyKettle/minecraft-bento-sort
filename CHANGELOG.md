@@ -1,9 +1,8 @@
 # Changelog
 
-User-visible changes by version. Released sections describe published versions;
-the Unreleased section describes this branch and is not a release announcement.
+User-visible changes by version.
 
-## [Unreleased]
+## [0.3.1] - 2026-12-15
 
 ### Added
 

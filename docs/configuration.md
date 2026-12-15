@@ -39,10 +39,10 @@ on the new choices after a restart.
 | `resolvers` | `["name"]` | Enable `tag`, `table` and/or `name` family resolution. |
 | `tagPrefixes` | `[]` | Ordered prefixes used by enabled tag resolution. |
 | `families` | `[]` | Ordered named families and their ordered item/tag selectors. |
-| `differentialSort` | `false` | **Unreleased:** arrange the whole supported chest for Shift deposits. |
-| `alwaysDeposit` | `false` | **Unreleased:** use the original Shift transfer when the complete incoming stack does not fit. |
+| `differentialSort` | `false` | Arrange the whole supported chest for Shift deposits. |
+| `alwaysDeposit` | `false` | Use the original Shift transfer when the complete incoming stack does not fit. |
 
-The last two options describe the [unreleased branch][changes]. They take effect
+The last two options are available in [Bento Sort 0.3.1][changes]. They take effect
 through managed deposit, not the Off mode.
 
 For region widths, a seven-column container is `3/3/1` with `GREEDY` and `3/2/2`
@@ -64,7 +64,7 @@ Values are case-insensitive; boolean arguments use `true` or `false`.
 /bentosort reload
 ```
 
-The unreleased branch also accepts:
+Bento Sort 0.3.1 also accepts:
 
 ```text
 /bentosort differential-sort true

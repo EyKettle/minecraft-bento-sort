@@ -35,8 +35,8 @@ Both are optional, and commands or the configuration file remain available
 without them. Mouse Tweaks is optional and adds supported Shift-drag and wheel
 integration.
 
-Features marked **Unreleased** in the [changelog][changes] describe this branch,
-not an already published download.
+Bento Sort 0.3.1 includes differential sorting on deposit and Always deposit.
+See the [changelog][changes] for version-specific changes.
 
 ## Start sorting
 
@@ -56,8 +56,8 @@ modded menus.
 ## Managed deposit
 
 Managed deposit is off by default. Choose direct placement or follow-up sorting
-when you want to arrange incoming items. The unreleased differential option can
-arrange a supported chest as each Shift deposit arrives.
+when you want to arrange incoming items. Differential sorting on deposit in 0.3.1
+can arrange a supported chest as each Shift deposit arrives.
 
 Use the [managed-deposit guide][deposit] to choose a mode for your client/server
 setup and understand the capacity option.

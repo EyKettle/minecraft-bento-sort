@@ -54,19 +54,13 @@ public record SortRequest(SortableArea area, int hoveredCell, boolean wholeConta
     /**
      * What a screen allows.
      *
-     * <p>Three of the four answers are refusals, and they are refusals for different
-     * reasons, because a player is owed the difference: a crafting screen holds a task,
-     * a screen this mod has never met might be anything, and storage whose slots do not
-     * line up is storage this mod cannot lay out.
+     * <p>Refusals distinguish an unknown screen from a chosen set of slots that does not
+     * form a grid.
      */
     public sealed interface Aim {
 
         /** A rectangle of slots a sort may touch. */
         record Area(SortableArea area) implements Aim {
-        }
-
-        /** A screen built around a grid or inputs whose order carries meaning. */
-        record Crafting() implements Aim {
         }
 
         /** A screen this mod has no answer for. */
@@ -89,13 +83,11 @@ public record SortRequest(SortableArea area, int hoveredCell, boolean wholeConta
      *                     something the player did not mean.
      */
     public static Aim aim(OpenedMenu menu, int hovered, boolean allowUnknown) {
-        if (menu.kind() == MenuKind.CRAFTING) {
-            return new Aim.Crafting();
-        }
         if (menu.kind() == MenuKind.UNKNOWN && !allowUnknown) {
             return new Aim.Unknown();
         }
-        boolean ownInventory = menu.kind() == MenuKind.OWN_INVENTORY;
+        boolean ownInventory = menu.kind() == MenuKind.OWN_INVENTORY
+                || menu.kind() == MenuKind.CRAFTING;
         int container = SortableArea.containerMeant(
                 menu.slots(), hovered, menu.playerContainer(), ownInventory);
         return SortableArea.of(menu.slots(), container, menu.playerContainer())

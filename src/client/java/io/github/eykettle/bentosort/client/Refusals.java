@@ -18,9 +18,6 @@ final class Refusals {
 
     /** What to say about an aim that found no area, if anything. */
     static Optional<SortMessages.Message> of(SortRequest.Aim aim) {
-        if (aim instanceof SortRequest.Aim.Crafting) {
-            return Optional.of(new SortMessages.Message("bento-sort.notice.crafting"));
-        }
         if (aim instanceof SortRequest.Aim.Unknown) {
             return Optional.of(new SortMessages.Message("bento-sort.notice.unknown-menu"));
         }

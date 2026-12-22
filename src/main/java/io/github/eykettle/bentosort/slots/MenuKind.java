@@ -1,13 +1,11 @@
 package io.github.eykettle.bentosort.slots;
 
 /**
- * What an open screen is, as far as this mod is concerned.
+ * How an open menu is classified for target selection.
  *
- * <p>Only {@link #STORAGE} and {@link #OWN_INVENTORY} may be rearranged, and they
- * differ in which container of the screen is meant. The other two are refused, but
- * they are refused for different reasons and a player is owed the difference:
- * {@link #CRAFTING} is a screen that holds a task, and {@link #UNKNOWN} is a screen
- * this mod has never met.
+ * <p>{@link #STORAGE} identifies external storage, and {@link #OWN_INVENTORY} identifies the
+ * player's inventory. {@link #CRAFTING} remains excluded from open-sort and deposits, but manual
+ * sorting can target the player's inventory. {@link #UNKNOWN} covers menus without a known type.
  */
 public enum MenuKind {
 
@@ -17,7 +15,7 @@ public enum MenuKind {
     /** A screen built around a grid or inputs whose order means something. */
     CRAFTING,
 
-    /** The player's own inventory screen, and the creative item picker beside it. */
+    /** The player's own inventory screen, including the inventory tab of the creative screen. */
     OWN_INVENTORY,
 
     /** A menu from another mod, or one whose type this mod has no answer for. */

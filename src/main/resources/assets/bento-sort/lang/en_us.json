@@ -68,7 +68,6 @@
   "bento-sort.config.families.remove": "Remove this family",
   "bento-sort.command.unknown-deposit-mode": "Unknown deposit mode \"%s\"; the known ones are %s",
   "bento-sort.command.deposit-mode-set": "Deposit mode set to %s",
-  "bento-sort.notice.crafting": "That screen holds a craft, not storage",
   "bento-sort.notice.unknown-menu": "This mod does not know that screen; turn on sorting unknown screens to sort it",
   "bento-sort.command.sort-unknown-on": "Unknown screens are now sorted",
   "bento-sort.command.sort-unknown-off": "Unknown screens are left alone",

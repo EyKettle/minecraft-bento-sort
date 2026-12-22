@@ -68,7 +68,6 @@
   "bento-sort.config.families.remove": "删除这个系列",
   "bento-sort.command.unknown-deposit-mode": "未知的存入模式「%s」，可用的是 %s",
   "bento-sort.command.deposit-mode-set": "存入模式已设为 %s",
-  "bento-sort.notice.crafting": "这个界面里放着正在合成的东西，不是存放物品的地方",
   "bento-sort.notice.unknown-menu": "不认识这个界面；开启\"整理未知界面\"后才会整理",
   "bento-sort.command.sort-unknown-on": "现在会整理未知界面",
   "bento-sort.command.sort-unknown-off": "现在不整理未知界面",

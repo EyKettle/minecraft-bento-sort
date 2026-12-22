@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.eykettle.bentosort.click.ClickPace;
 import io.github.eykettle.bentosort.family.FamilyId;
 import io.github.eykettle.bentosort.family.FamilyMembership;
 import io.github.eykettle.bentosort.family.FamilyResolverChain;
@@ -19,6 +20,7 @@ import io.github.eykettle.bentosort.slots.OwnedSlot;
 import io.github.eykettle.bentosort.slots.SortableArea;
 import io.github.eykettle.bentosort.deposit.DepositMode;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -83,9 +85,31 @@ class SortRequestTest {
     }
 
     @Test
-    void aCraftingScreenIsRefusedAsACraftingScreen() {
-        SortRequest.Aim aim = SortRequest.aim(chest(MenuKind.CRAFTING), -1, true);
-        assertInstanceOf(SortRequest.Aim.Crafting.class, aim);
+    void aCraftingScreenTargetsThePlayersInventoryAndNeverExternalStorage() {
+        OpenedMenu menu = chest(MenuKind.CRAFTING);
+        SortRequest.Aim.Area chosen = assertInstanceOf(SortRequest.Aim.Area.class,
+                SortRequest.aim(menu, 0, true));
+
+        assertEquals(27, chosen.area().slots().size());
+        assertTrue(chosen.area().slots().stream()
+                .allMatch(slot -> slot.containerId() == PLAYER));
+        assertTrue(SortableArea.externalStorage(menu, true).isEmpty());
+        int hoveredCell = chosen.area().grid().cellIndexOf(0);
+        assertEquals(-1, hoveredCell, "a work slot is outside the selected player grid");
+        SortRun.Start strip = SortRun.press(SortRequest.press(chosen.area(), hoveredCell, false),
+                Collections.nCopies(27, SlotTarget.SlotState.EMPTY),
+                LayoutSettings.defaults(), item -> SIXTY_FOUR, 1, false,
+                ClickPace.INSTANT, FrozenCells.none());
+        assertEquals("bento-sort.notice.no-strip",
+                assertInstanceOf(SortRun.Start.Stopped.class, strip).message().key());
+    }
+
+    @Test
+    void aCraftingScreenWithoutPlayerSlotsHasNoGrid() {
+        OpenedMenu menu = new OpenedMenu(MenuKind.CRAFTING,
+                List.of(new OwnedSlot(0, 8, 18, CHEST, 0, true)), -1);
+
+        assertInstanceOf(SortRequest.Aim.NoGrid.class, SortRequest.aim(menu, -1, true));
     }
 
     @Test

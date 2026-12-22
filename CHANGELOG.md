@@ -2,6 +2,13 @@
 
 User-visible changes by version.
 
+## Unreleased
+
+### Fixed
+
+- Creative catalogue tabs are excluded from sorting; the creative inventory tab still sorts the player's main inventory.
+- Manual sorting from known crafting screens now targets the player's main inventory and leaves the work slots alone.
+
 ## [0.3.1] - 2026-12-15
 
 ### Added

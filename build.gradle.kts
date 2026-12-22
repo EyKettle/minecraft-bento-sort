@@ -86,8 +86,10 @@ tasks.withType<JavaCompile>().configureEach {
 }
 
 tasks.processResources {
+    val resourceVersion = project.version.toString()
+    inputs.property("version", resourceVersion)
     filesMatching("fabric.mod.json") {
-        expand("version" to project.version)
+        expand("version" to resourceVersion)
     }
 }
 

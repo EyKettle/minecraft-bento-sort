@@ -27,6 +27,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerInput;
@@ -186,19 +187,11 @@ final class ScreenHooks {
             return;
         }
         notice = panelNotice;
-        // The pointer decides which container both presses mean: a chest screen holds
-        // the player's inventory too, and pointing at it is how a player asks to sort
-        // their own things. With the pointer over neither, the container wins.
         start(client, screen, press == BentoSortClient.Press.STRIP, hoveredMenuIndex(screen));
     }
 
     /**
      * Decides what the press asks for, and starts a run.
-     *
-     * <p>The area is found here, once, from the pointer position the caller read. A
-     * run that looked it up again when it began would be answering a question this
-     * method has already answered, and looking it up from a different position is a
-     * way to sort a container the player did not point at.
      *
      * @param strip       whether the press asks for the strip under the pointer
      * @param hoveredMenu the menu slot under the pointer, or a negative number for none
@@ -210,7 +203,15 @@ final class ScreenHooks {
         }
         AbstractContainerMenu menu = screen.getMenu();
         OpenedMenu opened = MenuSlots.read(menu, client.player);
-        SortRequest.Aim aim = SortRequest.aim(opened, hoveredMenu,
+        boolean creativeScreen = screen instanceof CreativeModeInventoryScreen;
+        boolean inventoryTab = creativeScreen
+                && ((CreativeModeInventoryScreen) screen).isInventoryOpen();
+        Optional<OpenedMenu> sortMenu =
+                ScreenMenuTargets.manualSortMenu(opened, creativeScreen, inventoryTab);
+        if (sortMenu.isEmpty()) {
+            return;
+        }
+        SortRequest.Aim aim = SortRequest.aim(sortMenu.get(), hoveredMenu,
                 ModConfig.settings().sortUnknownMenus());
         Optional<SortableArea> chosen = SortRequest.areaOf(aim);
         if (chosen.isEmpty()) {
@@ -416,7 +417,10 @@ final class ScreenHooks {
         }
         openGates.observe(menu, () -> {
             OpenedMenu opened = MenuSlots.read(menu, client.player);
-            return SortableArea.externalStorage(opened, ModConfig.settings().sortUnknownMenus())
+            return ScreenMenuTargets.openSortMenu(opened,
+                    screen instanceof CreativeModeInventoryScreen)
+                    .flatMap(target -> SortableArea.externalStorage(target,
+                            ModConfig.settings().sortUnknownMenus()))
                     .map(sortable -> new OpenSortGates.Observation<>(MenuReader.snapshot(menu), sortable));
         }, OPEN_SETTLE_TICKS).ifPresent(sortable ->
                 start(client, screen, SortRequest.onOpen(sortable), sortable));

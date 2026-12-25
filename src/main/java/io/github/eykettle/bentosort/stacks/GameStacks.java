@@ -4,6 +4,7 @@ import io.github.eykettle.bentosort.family.ItemId;
 import io.github.eykettle.bentosort.family.StackKey;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.BundleItem;
 import net.minecraft.world.item.ItemStack;
 
@@ -29,6 +30,12 @@ public final class GameStacks {
             throw new IllegalArgumentException("a game stack limit needs a captured game kind");
         }
         return components.snapshot.getMaxStackSize();
+    }
+
+    /** The backing container can clamp a write below the slot's advertised limit. */
+    public static int slotLimit(Slot slot, ItemStack stack) {
+        int limit = Math.min(slot.getMaxStackSize(stack), slot.container.getMaxStackSize(stack));
+        return Math.min(stack.getMaxStackSize(), limit);
     }
 
     public static boolean isBundle(StackKey kind) {

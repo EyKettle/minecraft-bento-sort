@@ -35,7 +35,7 @@ public final class GameClicks {
                 return false;
             }
             if (step.slotAfter().isOccupied()
-                    && step.slotAfter().count() > slot.getMaxStackSize(cursor)) {
+                    && step.slotAfter().count() > GameStacks.slotLimit(slot, cursor)) {
                 return false;
             }
         }

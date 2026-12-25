@@ -6,6 +6,7 @@ import io.github.eykettle.bentosort.layout.RegionWidthPolicy;
 import io.github.eykettle.bentosort.slots.MenuSlots;
 import io.github.eykettle.bentosort.slots.OwnedSlot;
 import io.github.eykettle.bentosort.slots.SortableArea;
+import io.github.eykettle.bentosort.stacks.GameStacks;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -127,7 +128,7 @@ public final class DepositService {
         if (!held.isEmpty() && !ItemStack.isSameItemSameComponents(held, stack)) {
             return 0;
         }
-        return Math.max(0, target.getMaxStackSize(stack) - held.getCount());
+        return Math.max(0, GameStacks.slotLimit(target, stack) - held.getCount());
     }
 
     public record SlotChange(Slot slot, ItemStack stack) {

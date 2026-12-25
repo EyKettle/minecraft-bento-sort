@@ -33,6 +33,25 @@ class DepositServiceTest {
     }
 
     @Test
+    void aContainerSpecificLimitLeavesExcessItemsInTheSource() {
+        Slot source = slot();
+        source.set(stack(STONE, 30));
+        Slot target = new Slot(new SimpleContainer(1) {
+            @Override
+            public int getMaxStackSize(ItemStack stack) {
+                return 16;
+            }
+        }, 0, 0, 0);
+
+        int room = DepositService.roomIn(target, source.getItem(), target.getItem());
+        DepositService.planMove(source, List.of(target)).orElseThrow().apply();
+
+        assertEquals(16, target.getItem().getCount());
+        assertEquals(14, source.getItem().getCount());
+        assertEquals(16, room);
+    }
+
+    @Test
     void planningDoesNotRemoveAnythingFromTheSource() {
         Slot source = slot();
         source.set(stack(STONE, 10));

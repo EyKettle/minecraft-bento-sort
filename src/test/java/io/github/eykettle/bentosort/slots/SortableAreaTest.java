@@ -164,6 +164,7 @@ class SortableAreaTest {
                 true).isEmpty());
         assertTrue(SortableArea.externalStorage(new OpenedMenu(MenuKind.STORAGE, aliased, PLAYER),
                 true).isEmpty());
+        assertTrue(chestOf(aliased).isEmpty(), "manual sorting must not count one cell twice");
     }
 
     @Test

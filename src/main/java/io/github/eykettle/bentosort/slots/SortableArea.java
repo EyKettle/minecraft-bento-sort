@@ -1,8 +1,10 @@
 package io.github.eykettle.bentosort.slots;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * The slots of one container of an open menu, as a rectangle a sort may rearrange.
@@ -51,10 +53,15 @@ public final class SortableArea {
     public static Optional<SortableArea> of(List<OwnedSlot> slots, int container,
             int playerContainer) {
         List<OwnedSlot> sortable = new ArrayList<>();
+        Set<Integer> cells = new HashSet<>();
         for (OwnedSlot slot : slots) {
             if (slot.containerId() != container || !slot.takesAnyItem()
                     || !isInTheGrid(slot, container == playerContainer)) {
                 continue;
+            }
+            // Two views of one cell would count its contents twice during a sort.
+            if (!cells.add(slot.cell())) {
+                return Optional.empty();
             }
             sortable.add(slot);
         }
@@ -83,10 +90,7 @@ public final class SortableArea {
         if (owners.length != 1) {
             return Optional.empty();
         }
-        return of(menu.slots(), owners[0], player)
-                // Two menu slots backed by the same cell do not provide two destinations.
-                .filter(area -> area.slots.stream().mapToInt(OwnedSlot::cell).distinct().count()
-                        == area.slots.size());
+        return of(menu.slots(), owners[0], player);
     }
 
     /**

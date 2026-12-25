@@ -8,6 +8,15 @@ User-visible changes by version.
 
 - Creative catalogue tabs are excluded from sorting; the creative inventory tab still sorts the player's main inventory.
 - Manual sorting from known crafting screens now targets the player's main inventory and leaves the work slots alone.
+- Sorting ignores shortcuts while a text field has focus and uses the correct
+  inventory slots on the creative inventory tab.
+- Repeated sorts keep named and damaged variants in place across columns.
+  Merging partial stacks skips stacks that are already full.
+- Sorting skips grids that expose one cell twice or report incompatible stack
+  limits. Direct deposits leave excess items in the source.
+- Differential deposits recover from missed confirmations without repeating
+  transfers. Failed slot writes attempt to restore the original stacks before
+  the chest publishes its changes.
 
 ## [0.3.1] - 2026-12-15
 

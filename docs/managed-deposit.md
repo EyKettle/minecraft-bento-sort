@@ -72,7 +72,8 @@ supporting server's existing deposit capability. Differential sorting requires
 the new capability on both ends and a supported native 27/54-cell chest.
 
 On older servers or in unsupported containers, the modes above still apply.
-They also apply while Bento Sort checks server support.
+They also apply while Bento Sort checks server support or when you are
+carrying an item on the cursor. Differential sorting requires an empty cursor.
 
 Shift-click, vanilla double-click and supported Mouse Tweaks Shift-drag share the
 quick-transfer entrypoint. Wheel pushes use direct placement rather than the
@@ -83,3 +84,7 @@ Each differential deposit uses the contents after the previous one finishes and
 the game updates the menu. Switching containers ends the previous chest's
 sequence. The server checks the items and available space before applying a
 layout; changed contents cancel the old plan.
+
+If a transfer cannot be confirmed within 100 client ticks, Bento Sort drops
+the pending inputs and requests a fresh view of the chest. It never repeats
+the original transfer on a timeout.

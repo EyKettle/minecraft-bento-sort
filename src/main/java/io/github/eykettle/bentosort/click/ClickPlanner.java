@@ -81,50 +81,34 @@ public final class ClickPlanner {
     /**
      * Packs every item into full stacks plus at most one partial stack.
      *
-     * <p>The item's cells are taken in order and each is filled before the next is
-     * looked at, pouring only from cells that come after it. Everything already
-     * filled is therefore never touched again, and the item's total stays where it
-     * was. The cell being filled takes as much as the item still needs and can
-     * hold; once the remaining total is smaller than a stack the last cell takes
-     * all of it, so the leftover collects into one stack instead of scattering.
+     * <p>A full stack is already packed, even when it follows a partial stack in
+     * grid order. Each pour between two partial stacks leaves at most one partial
+     * stack for the next pour.
      */
     private void packIntoStacks(CursorInventory walk, List<Click> clicks) {
-        for (StackKey item : distinctItems(walk)) {
-            int max = maxStackSizeOf.applyAsInt(item);
-            List<Integer> cells = cellsOf(walk, item);
-            int remaining = 0;
-            for (int cell : cells) {
-                remaining += walk.countAt(cell);
-            }
-            for (int index = 0; index < cells.size() && remaining > 0; index++) {
-                int destination = cells.get(index);
-                int goal = Math.min(max, remaining);
-                fill(walk, clicks, item, cells, index, goal);
-                remaining -= goal;
+        Map<StackKey, List<Integer>> cells = new LinkedHashMap<>();
+        for (int cell = 0; cell < walk.size(); cell++) {
+            StackKey item = walk.itemAt(cell);
+            if (item != null) {
+                cells.computeIfAbsent(item, ignored -> new ArrayList<>()).add(cell);
             }
         }
-    }
-
-    /**
-     * Fills the cell at {@code from} up to {@code goal} by pouring the item's later
-     * cells into it, leaving everything before {@code from} alone.
-     */
-    private static void fill(CursorInventory walk, List<Click> clicks, StackKey item,
-            List<Integer> cells, int from, int goal) {
-        int destination = cells.get(from);
-        while (walk.countAt(destination) < goal) {
-            int source = -1;
-            for (int index = from + 1; index < cells.size(); index++) {
-                int cell = cells.get(index);
-                if (item.equals(walk.itemAt(cell)) && walk.countAt(cell) > 0) {
-                    source = cell;
-                    break;
+        for (var entry : cells.entrySet()) {
+            int max = maxStackSizeOf.applyAsInt(entry.getKey());
+            int partial = -1;
+            for (int cell : entry.getValue()) {
+                if (walk.countAt(cell) >= max) {
+                    continue;
+                }
+                if (partial < 0) {
+                    partial = cell;
+                    continue;
+                }
+                pour(walk, clicks, cell, partial);
+                if (walk.countAt(partial) == max) {
+                    partial = walk.countAt(cell) == 0 ? -1 : cell;
                 }
             }
-            if (source < 0) {
-                return;
-            }
-            pour(walk, clicks, source, destination);
         }
     }
 
@@ -300,28 +284,6 @@ public final class ClickPlanner {
             return true;
         }
         return now.item().equals(want.item()) && now.count() == want.count();
-    }
-
-    /** The items present, in the order their first cell appears. */
-    private static List<StackKey> distinctItems(CursorInventory walk) {
-        Map<StackKey, Boolean> seen = new LinkedHashMap<>();
-        for (int cell = 0; cell < walk.size(); cell++) {
-            StackKey item = walk.itemAt(cell);
-            if (item != null) {
-                seen.putIfAbsent(item, Boolean.TRUE);
-            }
-        }
-        return List.copyOf(seen.keySet());
-    }
-
-    private static List<Integer> cellsOf(CursorInventory walk, StackKey item) {
-        List<Integer> cells = new ArrayList<>();
-        for (int cell = 0; cell < walk.size(); cell++) {
-            if (item.equals(walk.itemAt(cell))) {
-                cells.add(cell);
-            }
-        }
-        return cells;
     }
 
     private static boolean sameCargo(CursorInventory current, SlotTarget target) {

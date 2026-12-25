@@ -81,9 +81,9 @@ public sealed interface SortDecision {
     static SortDecision wholeContainer(List<SlotTarget.SlotState> cells, ContainerShape shape,
             LayoutSettings settings, ClickRules rules, FrozenCells frozen) {
         ToIntFunction<StackKey> maxStackSizeOf = rules.limits();
-        List<ItemStackSpec> contents = ContainerContents.of(cells, frozen, maxStackSizeOf);
         LayoutPlanner planner = settings.plannerFor(shape).withFrozen(frozen);
-        LayoutPlanner.Result result = planner.arrange(contents);
+        LayoutPlanner.Result result =
+                planner.arrangeCells(cells, SlotTarget.SlotState.EMPTY, maxStackSizeOf);
         if (result instanceof LayoutPlanner.Result.Unresolved unresolved) {
             return new UnresolvedFamily(unresolved.items().getFirst());
         }

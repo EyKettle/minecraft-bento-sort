@@ -23,6 +23,7 @@ import io.github.eykettle.bentosort.plan.LayoutPlanner;
 import io.github.eykettle.bentosort.plan.LayoutSettings;
 import io.github.eykettle.bentosort.plan.SlotTarget;
 import io.github.eykettle.bentosort.plan.SlotTarget.SlotState;
+import io.github.eykettle.bentosort.plan.SortDecision;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -151,9 +152,47 @@ class WholeDepositPlannerTest {
 
         Plan plan = ready(input);
 
-        assertEquals(new SlotState(a, 64), plan.target().at(0));
-        assertEquals(new SlotState(b, 32), plan.target().at(9));
+        // Cell 18 precedes cell 6 in the chest's vertical fill order.
+        assertEquals(new SlotState(b, 32), plan.target().at(0));
+        assertEquals(new SlotState(a, 64), plan.target().at(9));
         assertEquals(2, plan.target().occupiedCellCount());
+        assertPlan(input, plan);
+    }
+
+    @Test
+    void refillingAnArrangedVariantDoesNotRotateOtherColumns() {
+        var before = empty(CHEST);
+        for (int cell : List.of(0, 9, 18, 3)) {
+            before.set(cell, new SlotState(new StackKey(STONE.item(), "name=" + cell), 1));
+        }
+        var incoming = before.get(9);
+        Input input = input(CHEST, before, incoming);
+
+        Plan plan = ready(input);
+
+        assertEquals(List.of(new WholeDepositPlanner.Change(9, incoming,
+                new SlotState(incoming.item(), 2))), plan.changes());
+        assertPlan(input, plan);
+    }
+
+    @Test
+    void aNewVariantFollowsTheFoldedFamilyAroundAFrozenCell() {
+        var before = empty(CHEST);
+        before.set(0, new SlotState(LOCKED, 1));
+        // Ten variants require family grouping in a chest with nine regions.
+        for (int cell : List.of(1, 2, 9, 10, 11, 18, 19, 20, 3, 4)) {
+            before.set(cell, new SlotState(new StackKey(STONE.item(), "name=" + cell), 1));
+        }
+        var incoming = new SlotState(new StackKey(STONE.item(), "new"), 1);
+        Input input = input(CHEST, before, incoming, settings(LayoutConfig.defaults()),
+                FrozenCells.at(List.of(0)), slots(CHEST), key -> false);
+
+        Plan plan = ready(input);
+
+        assertEquals(List.of(new WholeDepositPlanner.Change(5, SlotState.EMPTY, incoming)),
+                plan.changes());
+        assertInstanceOf(SortDecision.AlreadyArranged.class, SortDecision.wholeContainer(
+                plan.target().cells(), CHEST, input.settings(), input.stackLimits()::get, input.frozen()));
         assertPlan(input, plan);
     }
 
@@ -411,10 +450,12 @@ class WholeDepositPlannerTest {
 
     private static SlotTarget reference(Input input) {
         var counts = new LinkedHashMap<StackKey, Integer>();
-        for (int cell = 0; cell < input.cells().size(); cell++) {
-            SlotState state = input.cells().get(cell);
-            if (state.isOccupied() && !input.frozen().contains(cell)) {
-                counts.merge(state.item(), state.count(), Integer::sum);
+        for (var region : input.settings().layoutOf(input.shape()).regions()) {
+            for (int cell : region.cellIndices()) {
+                SlotState state = input.cells().get(cell);
+                if (state.isOccupied() && !input.frozen().contains(cell)) {
+                    counts.merge(state.item(), state.count(), Integer::sum);
+                }
             }
         }
         counts.merge(input.incoming().item(), input.incoming().count(), Integer::sum);

@@ -15,8 +15,7 @@ import java.util.function.ToIntFunction;
  * half. Reading the cells as quantities is what lets the layout merge a split
  * stack back into one cell when that is where it belongs.
  *
- * <p>The reading keeps the order the cells appear in, so two containers holding
- * the same things read the same way.
+ * <p>Each stack kind keeps the position of its first appearance in the input.
  */
 public final class ContainerContents {
 
@@ -26,7 +25,7 @@ public final class ContainerContents {
     /**
      * Totals every stack kind the cells hold.
      *
-     * @param cells           what the container holds, in grid order
+     * @param cells           what the container holds, in encounter order
      * @param maxStackSizeOf  how many of a stack kind fit in one cell
      */
     public static List<ItemStackSpec> of(List<SlotTarget.SlotState> cells,
@@ -44,7 +43,6 @@ public final class ContainerContents {
     public static List<ItemStackSpec> of(List<SlotTarget.SlotState> cells, FrozenCells frozen,
             ToIntFunction<StackKey> maxStackSizeOf) {
         Map<StackKey, Integer> totals = new LinkedHashMap<>();
-        List<StackKey> order = new ArrayList<>();
         for (int cell = 0; cell < cells.size(); cell++) {
             if (frozen.contains(cell)) {
                 continue;
@@ -53,17 +51,11 @@ public final class ContainerContents {
             if (!state.isOccupied()) {
                 continue;
             }
-            if (totals.containsKey(state.item())) {
-                totals.merge(state.item(), state.count(), Integer::sum);
-            } else {
-                totals.put(state.item(), state.count());
-                order.add(state.item());
-            }
+            totals.merge(state.item(), state.count(), Integer::sum);
         }
-        List<ItemStackSpec> specs = new ArrayList<>(order.size());
-        for (StackKey key : order) {
-            specs.add(new ItemStackSpec(key, totals.get(key), maxStackSizeOf.applyAsInt(key)));
-        }
+        List<ItemStackSpec> specs = new ArrayList<>(totals.size());
+        totals.forEach((key, count) ->
+                specs.add(new ItemStackSpec(key, count, maxStackSizeOf.applyAsInt(key))));
         return List.copyOf(specs);
     }
 

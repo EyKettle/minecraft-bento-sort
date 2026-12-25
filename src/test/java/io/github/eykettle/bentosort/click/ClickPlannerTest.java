@@ -107,6 +107,21 @@ class ClickPlannerTest {
     }
 
     @Test
+    void aPartialStackBeforeFullStacksIsLeftAloneWhenOtherItemsMove() {
+        var current = CursorInventory.holding(List.of(filled(IRON, 1), filled(IRON, 64),
+                filled(IRON, 64), filled(GOLD, 1), filled(COAL, 1)), SIXTY_FOUR);
+        var target = target(filled(IRON, 1), filled(IRON, 64), filled(IRON, 64),
+                filled(COAL, 1), filled(GOLD, 1));
+
+        List<Click> clicks = new ClickPlanner(SIXTY_FOUR).plan(current, target);
+
+        assertEquals(3, clicks.size());
+        assertTrue(clicks.stream().allMatch(click -> click.cell() >= 3));
+        current.applyAll(clicks);
+        assertTrue(current.matches(target));
+    }
+
+    @Test
     @DisplayName("an item the target does not hold at all makes the plan empty")
     void aContainerThatChangedUnderThePlanGetsNoPlan() {
         CursorInventory current = CursorInventory.holding(

@@ -3,7 +3,6 @@ package io.github.eykettle.bentosort.deposit;
 import io.github.eykettle.bentosort.family.ItemId;
 import io.github.eykettle.bentosort.family.StackKey;
 import io.github.eykettle.bentosort.layout.ContainerShape;
-import io.github.eykettle.bentosort.plan.ContainerContents;
 import io.github.eykettle.bentosort.plan.FrozenCells;
 import io.github.eykettle.bentosort.plan.LayoutPlanner;
 import io.github.eykettle.bentosort.plan.LayoutSettings;
@@ -158,8 +157,8 @@ public final class WholeDepositPlanner {
             return new Result.Refused(Reason.INVALID_INPUT);
         }
         LayoutPlanner.Result result = input.settings().plannerFor(input.shape())
-                .withFrozen(input.frozen()).arrange(
-                        ContainerContents.of(counted, input.frozen(), input.stackLimits()::get));
+                .withFrozen(input.frozen()).arrangeCells(
+                        input.cells(), input.incoming(), input.stackLimits()::get);
         if (result instanceof LayoutPlanner.Result.Unresolved unresolved) {
             return new Result.Unresolved(unresolved.items());
         }

@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.eykettle.bentosort.click.CursorInventory;
 import io.github.eykettle.bentosort.family.FamilyId;
 import io.github.eykettle.bentosort.family.FamilyMembership;
 import io.github.eykettle.bentosort.family.FamilyResolverChain;
@@ -76,6 +77,25 @@ class SortDecisionTest {
                 SortDecision.wholeContainer(cells, CHEST, settings(), SIXTY_FOUR, FrozenCells.none());
 
         assertInstanceOf(SortDecision.AlreadyArranged.class, decision);
+    }
+
+    @Test
+    void sortingVariantsAcrossColumnsIsStableOnTheNextPress() {
+        var cells = emptyChest();
+        var pickaxe = ItemId.parse("minecraft:diamond_pickaxe");
+        for (int cell = 0; cell < 4; cell++) {
+            var variant = new StackKey(pickaxe, "damage=" + (4 - cell));
+            cells.set(cell, new SlotTarget.SlotState(variant, 1));
+        }
+        var first = assertInstanceOf(SortDecision.Clicks.class,
+                SortDecision.wholeContainer(cells, CHEST, settings(), key -> 1, FrozenCells.none()));
+        var replay = CursorInventory.holding(cells, key -> 1);
+        replay.applyAll(first.clicks());
+
+        assertEquals(cells.subList(0, 4),
+                List.of(replay.at(0), replay.at(9), replay.at(18), replay.at(3)));
+        assertInstanceOf(SortDecision.AlreadyArranged.class, SortDecision.wholeContainer(
+                replay.cells(), CHEST, settings(), key -> 1, FrozenCells.none()));
     }
 
     @Test

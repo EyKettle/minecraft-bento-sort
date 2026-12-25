@@ -5,8 +5,10 @@ import io.github.eykettle.bentosort.family.ItemId;
 import io.github.eykettle.bentosort.family.StackKey;
 import io.github.eykettle.bentosort.family.TagIndex;
 import io.github.eykettle.bentosort.layout.ContainerShape;
+import io.github.eykettle.bentosort.layout.Region;
 import io.github.eykettle.bentosort.layout.RegionLayout;
 import io.github.eykettle.bentosort.layout.RegionWidthPolicy;
+import io.github.eykettle.bentosort.plan.SlotTarget.SlotState;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -14,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.ToIntFunction;
 
 /**
  * Turns a container's contents into a layout, compressing only as far as it must.
@@ -140,6 +143,24 @@ public final class LayoutPlanner {
     /** Starts at the player's compactness and steps up only when the contents do not fit. */
     public Result arrange(List<ItemStackSpec> contents) {
         return arrange(layout(), contents, beginOperation());
+    }
+
+    /**
+     * Reads movable cells in the same order the layout fills them. Variants tied
+     * on item order would otherwise rotate on each sort across a column boundary.
+     * A new arrival follows the existing variants, or is empty for a manual sort.
+     */
+    public Result arrangeCells(List<SlotState> cells, SlotState incoming,
+            ToIntFunction<StackKey> maxStackSizeOf) {
+        RegionLayout layout = layout();
+        List<SlotState> ordered = new ArrayList<>(cells.size() + 1);
+        for (Region region : layout.regions()) {
+            for (int cell : region.cellIndices()) {
+                ordered.add(cells.get(cell));
+            }
+        }
+        ordered.add(incoming);
+        return arrange(layout, ContainerContents.of(ordered, maxStackSizeOf), beginOperation());
     }
 
     /** The first fitting level, without computing cell destinations. */

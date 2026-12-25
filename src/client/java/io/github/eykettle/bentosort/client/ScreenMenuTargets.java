@@ -1,6 +1,5 @@
 package io.github.eykettle.bentosort.client;
 
-import io.github.eykettle.bentosort.slots.MenuKind;
 import io.github.eykettle.bentosort.slots.OpenedMenu;
 import java.util.Optional;
 
@@ -9,16 +8,13 @@ final class ScreenMenuTargets {
     private ScreenMenuTargets() {
     }
 
-    static Optional<OpenedMenu> manualSortMenu(OpenedMenu opened, boolean creativeScreen,
-            boolean inventoryTab) {
-        if (!creativeScreen) {
-            return Optional.of(opened);
-        }
-        if (!inventoryTab) {
+    /** The creative inventory tab displays unindexed wrappers around the real inventory menu. */
+    static <M> Optional<M> manualSortMenu(M opened, M inventory, boolean creativeScreen,
+            boolean inventoryTab, boolean inputCaptured) {
+        if (inputCaptured || creativeScreen && !inventoryTab) {
             return Optional.empty();
         }
-        return Optional.of(new OpenedMenu(MenuKind.OWN_INVENTORY, opened.slots(),
-                opened.playerContainer()));
+        return Optional.of(creativeScreen ? inventory : opened);
     }
 
     static Optional<OpenedMenu> openSortMenu(OpenedMenu opened, boolean creativeScreen) {

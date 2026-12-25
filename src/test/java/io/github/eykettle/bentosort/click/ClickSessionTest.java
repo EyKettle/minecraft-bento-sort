@@ -58,6 +58,8 @@ class ClickSessionTest {
         ClickSession.Step step = session.advance(7, false, true);
         assertEquals("the container screen closed",
                 assertInstanceOf(ClickSession.Step.Abandoned.class, step).reason());
+        assertEquals(step, session.advance(7, true, true));
+        assertEquals(1, session.sent());
     }
 
     @Test
@@ -67,6 +69,8 @@ class ClickSessionTest {
         ClickSession.Step step = session.advance(9, true, true);
         assertEquals("a different container opened",
                 assertInstanceOf(ClickSession.Step.Abandoned.class, step).reason());
+        assertEquals(step, session.advance(7, true, true));
+        assertEquals(1, session.sent());
     }
 
     @Test

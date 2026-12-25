@@ -5,22 +5,18 @@ import io.github.eykettle.bentosort.click.ClickPacer;
 import io.github.eykettle.bentosort.click.ClickRules;
 import io.github.eykettle.bentosort.click.ClickStep;
 import io.github.eykettle.bentosort.click.GameClicks;
-import io.github.eykettle.bentosort.family.StackKey;
 import io.github.eykettle.bentosort.plan.FrozenCells;
 import io.github.eykettle.bentosort.plan.OpenSortGates;
-import io.github.eykettle.bentosort.plan.SlotTarget;
 import io.github.eykettle.bentosort.plan.SortMessages;
 import io.github.eykettle.bentosort.plan.SortRequest;
 import io.github.eykettle.bentosort.plan.SortRun;
 import io.github.eykettle.bentosort.slots.MenuSlots;
 import io.github.eykettle.bentosort.slots.OpenedMenu;
-import io.github.eykettle.bentosort.slots.OwnedSlot;
 import io.github.eykettle.bentosort.slots.SortableArea;
 import io.github.eykettle.bentosort.stacks.GameStacks;
 import java.util.List;
 import java.util.Optional;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
 import net.minecraft.client.Minecraft;
@@ -32,7 +28,6 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
-import net.minecraft.world.item.ItemStack;
 
 /**
  * Connects the keys, the screen and the plan.
@@ -61,6 +56,7 @@ final class ScreenHooks {
     private static final ClickPacer pacer = new ClickPacer();
 
     private static AbstractContainerScreen<?> runScreen;
+    private static AbstractContainerMenu runMenu;
 
     private static boolean manualRun;
 
@@ -174,7 +170,7 @@ final class ScreenHooks {
      */
     private static void onKeyPressed(Minecraft client, AbstractContainerScreen<?> screen,
             Notice panelNotice, KeyEvent event) {
-        if (run != null) {
+        if (run != null || !isCurrent(client, screen)) {
             return;
         }
         boolean allMatches = BentoSortClient.sortAll != null
@@ -186,32 +182,19 @@ final class ScreenHooks {
         if (press == BentoSortClient.Press.NONE) {
             return;
         }
-        notice = panelNotice;
-        start(client, screen, press == BentoSortClient.Press.STRIP, hoveredMenuIndex(screen));
-    }
-
-    /**
-     * Decides what the press asks for, and starts a run.
-     *
-     * @param strip       whether the press asks for the strip under the pointer
-     * @param hoveredMenu the menu slot under the pointer, or a negative number for none
-     */
-    private static void start(Minecraft client, AbstractContainerScreen<?> screen, boolean strip,
-            int hoveredMenu) {
-        if (notice == null) {
-            return;
-        }
-        AbstractContainerMenu menu = screen.getMenu();
-        OpenedMenu opened = MenuSlots.read(menu, client.player);
         boolean creativeScreen = screen instanceof CreativeModeInventoryScreen;
-        boolean inventoryTab = creativeScreen
-                && ((CreativeModeInventoryScreen) screen).isInventoryOpen();
-        Optional<OpenedMenu> sortMenu =
-                ScreenMenuTargets.manualSortMenu(opened, creativeScreen, inventoryTab);
+        boolean inventoryTab = screen instanceof CreativeModeInventoryScreen creative
+                && creative.isInventoryOpen();
+        Optional<AbstractContainerMenu> sortMenu = ScreenMenuTargets.manualSortMenu(
+                screen.getMenu(), client.player.inventoryMenu, creativeScreen, inventoryTab,
+                screen.isInputCaptured());
         if (sortMenu.isEmpty()) {
             return;
         }
-        SortRequest.Aim aim = SortRequest.aim(sortMenu.get(), hoveredMenu,
+        notice = panelNotice;
+        int hoveredMenu = HoveredSlot.menuIndexOn(screen, inventoryTab);
+        OpenedMenu opened = MenuSlots.read(sortMenu.get(), client.player);
+        SortRequest.Aim aim = SortRequest.aim(opened, hoveredMenu,
                 ModConfig.settings().sortUnknownMenus());
         Optional<SortableArea> chosen = SortRequest.areaOf(aim);
         if (chosen.isEmpty()) {
@@ -219,47 +202,28 @@ final class ScreenHooks {
             return;
         }
         SortableArea sortable = chosen.get();
-        area = sortable;
-        List<SlotTarget.SlotState> cells = MenuReader.contents(sortable, menu);
-        int hoveredCell = HoveredSlot.cellOf(sortable.grid(), HoveredSlot.hoveredOf(screen));
-        boolean cursorBusy = !menu.getCarried().isEmpty();
-
-        SortRequest request = SortRequest.press(sortable, hoveredCell, !strip);
-        SortRun.Start start = SortRun.press(request, cells, ModConfig.settings(),
-                new ClickRules(stack -> maxStackSizeOf(stack, menu, sortable), GameStacks::isBundle),
-                menu.containerId, cursorBusy, ModConfig.pace(), frozenCells(sortable, menu));
-        if (start instanceof SortRun.Start.Stopped stopped) {
-            if (request.announce()) {
-                notice.show(stopped.message());
-            }
-            forget();
-            return;
-        }
-        SortRun.Start.Started started = (SortRun.Start.Started) start;
-        run = started.run();
-        runScreen = screen;
-        manualRun = true;
-        drain(client, screen);
+        int hoveredCell = sortable.grid().cellIndexOf(hoveredMenu);
+        start(client, screen, SortRequest.press(sortable, hoveredCell,
+                press == BentoSortClient.Press.WHOLE), sortMenu.get());
     }
 
-    /**
-     * Starts the sort a request asks for, from an area the caller already found.
-     *
-     * <p>Used by the paths that were not started by a key press: a sort that follows a
-     * deposit, and one that happens when a container opens. Both have already decided
-     * which container they mean, and neither owes the player words when there is
-     * nothing to do.
-     */
+    /** Starts the requested sort against the same menu that supplied the area. */
     private static void start(Minecraft client, AbstractContainerScreen<?> screen,
-            SortRequest request, SortableArea sortable) {
+            SortRequest request, AbstractContainerMenu menu) {
         if (notice == null) {
             return;
         }
-        AbstractContainerMenu menu = screen.getMenu();
-        area = sortable;
-        List<SlotTarget.SlotState> cells = MenuReader.contents(sortable, menu);
-        SortRun.Start start = SortRun.press(request, cells, ModConfig.settings(),
-                new ClickRules(stack -> maxStackSizeOf(stack, menu, sortable), GameStacks::isBundle),
+        SortableArea sortable = request.area();
+        Optional<MenuReader.SortContents> read = MenuReader.contents(sortable, menu);
+        if (read.isEmpty()) {
+            if (request.announce()) {
+                notice.show(new SortMessages.Message("bento-sort.notice.cannot-rearrange"));
+            }
+            return;
+        }
+        MenuReader.SortContents contents = read.get();
+        SortRun.Start start = SortRun.press(request, contents.cells(), ModConfig.settings(),
+                new ClickRules(contents.limits()::get, GameStacks::isBundle),
                 menu.containerId, !menu.getCarried().isEmpty(), ModConfig.pace(), frozenCells(sortable, menu));
         if (start instanceof SortRun.Start.Stopped stopped) {
             if (request.announce()) {
@@ -271,17 +235,26 @@ final class ScreenHooks {
         SortRun.Start.Started started = (SortRun.Start.Started) start;
         run = started.run();
         runScreen = screen;
-        manualRun = false;
+        runMenu = menu;
+        area = sortable;
+        manualRun = request.announce();
         drain(client, screen);
+    }
+
+    private static boolean isCurrent(Minecraft client, AbstractContainerScreen<?> screen) {
+        return client.gui.screen() == screen && client.player != null
+                && client.player.containerMenu == screen.getMenu();
     }
 
     /** Sends available clicks; the first click consumes the same tick limit. */
     private static void drain(Minecraft client, AbstractContainerScreen<?> screen) {
         while (run != null) {
-            boolean live = screen == runScreen && client.gui.screen() == runScreen
-                    && client.player != null && client.player.containerMenu == screen.getMenu();
+            boolean live = screen == runScreen && isCurrent(client, screen)
+                    && (screen instanceof CreativeModeInventoryScreen creative
+                            ? creative.isInventoryOpen() && client.player.inventoryMenu == runMenu
+                            : screen.getMenu() == runMenu);
             SortRun.Outcome outcome = run.step(
-                    screen.getMenu().containerId, live, pacer.canSend(run.pace()));
+                    runMenu.containerId, live, pacer.canSend(run.pace()));
             if (outcome instanceof SortRun.Outcome.Idle) {
                 return;
             }
@@ -318,6 +291,7 @@ final class ScreenHooks {
     private static void forget() {
         run = null;
         runScreen = null;
+        runMenu = null;
         manualRun = false;
         area = null;
     }
@@ -325,19 +299,25 @@ final class ScreenHooks {
     /** Sends one slot click to the server. */
     private static void sendClick(Minecraft client, AbstractContainerScreen<?> screen,
             ClickStep step) {
-        AbstractContainerMenu menu = screen.getMenu();
+        AbstractContainerMenu menu = runMenu;
         Slot slot = menu.getSlot(area.menuIndexOf(step.click().cell()));
         if (!GameClicks.maySend(step, slot, menu.getCarried(), client.player)) {
             cancelRun();
             return;
         }
-        int button = step.click().button() == ClickButton.LEFT ? 0 : 1;
+        int button = step.click().button() == ClickButton.LEFT
+                ? AbstractContainerMenu.CONTAINER_CLICK_PRIMARY
+                : AbstractContainerMenu.CONTAINER_CLICK_SECONDARY;
         pacer.sent(run.pace());
-        client.gameMode.handleContainerInput(
-                menu.containerId, slot.index, button, ContainerInput.PICKUP, client.player);
-        if (client.gui.screen() != screen || client.player == null
-                || client.player.containerMenu != menu
-                || !GameClicks.matchesAfter(step, slot, menu.getCarried())) {
+        if (screen instanceof CreativeModeInventoryScreen) {
+            // Match vanilla's inventory tab. Its listener synchronizes each changed slot.
+            menu.clicked(slot.index, button, ContainerInput.PICKUP, client.player);
+            menu.broadcastChanges();
+        } else {
+            client.gameMode.handleContainerInput(
+                    menu.containerId, slot.index, button, ContainerInput.PICKUP, client.player);
+        }
+        if (!isCurrent(client, screen) || !GameClicks.matchesAfter(step, slot, menu.getCarried())) {
             cancelRun();
         }
     }
@@ -351,17 +331,6 @@ final class ScreenHooks {
         if (manualRun && notice != null) {
             notice.show(message);
         }
-    }
-
-    /**
-     * The menu slot the pointer is over, or a negative number when it is over none.
-     *
-     * <p>Read from the screen's own hovered slot rather than from the mouse position,
-     * so a slot partly under the pointer counts the way the game counts it.
-     */
-    private static int hoveredMenuIndex(AbstractContainerScreen<?> screen) {
-        Slot hovered = HoveredSlot.hoveredOf(screen);
-        return hovered == null ? -1 : hovered.index;
     }
 
     private static void tick(Minecraft client) {
@@ -385,7 +354,7 @@ final class ScreenHooks {
         }
         Deposits.readyAfterTransfer(client, screen)
                 .ifPresent(sortable -> start(client, screen, SortRequest.afterTransfer(sortable),
-                        sortable));
+                        screen.getMenu()));
     }
 
     /**
@@ -423,23 +392,9 @@ final class ScreenHooks {
                             ModConfig.settings().sortUnknownMenus()))
                     .map(sortable -> new OpenSortGates.Observation<>(MenuReader.snapshot(menu), sortable));
         }, OPEN_SETTLE_TICKS).ifPresent(sortable ->
-                start(client, screen, SortRequest.onOpen(sortable), sortable));
+                start(client, screen, SortRequest.onOpen(sortable), menu));
     }
 
-    /** How many of this stack kind fit in one cell of this container. */
-    private static int maxStackSizeOf(StackKey stack, AbstractContainerMenu menu,
-            SortableArea area) {
-        for (OwnedSlot owned : area.slots()) {
-            Slot slot = menu.slots.get(owned.menuIndex());
-            if (!slot.getItem().isEmpty() && Stacks.keyOf(slot.getItem()).equals(stack)) {
-                return slot.getMaxStackSize(slot.getItem());
-            }
-        }
-        return DEFAULT_STACK_SIZE;
-    }
-
-    /** The stack size assumed for an item the container has never held. */
-    private static final int DEFAULT_STACK_SIZE = 64;
     /**
      * How many reads in a row must agree before an opening container counts as arrived.
      *

@@ -43,6 +43,7 @@ public final class ClickSession {
     private final int containerId;
     private final List<Click> pending;
     private int next;
+    private Step.Abandoned abandoned;
 
     private ClickSession(int containerId, List<Click> clicks) {
         this.containerId = containerId;
@@ -65,11 +66,13 @@ public final class ClickSession {
      * @param sendAllowed        whether the dispatch schedule permits another click
      */
     public Step advance(int currentContainerId, boolean screenOpen, boolean sendAllowed) {
-        if (!screenOpen) {
-            return new Step.Abandoned("the container screen closed");
+        if (abandoned != null) {
+            return abandoned;
         }
-        if (currentContainerId != containerId) {
-            return new Step.Abandoned("a different container opened");
+        if (!screenOpen || currentContainerId != containerId) {
+            abandoned = new Step.Abandoned(screenOpen
+                    ? "a different container opened" : "the container screen closed");
+            return abandoned;
         }
         if (next >= pending.size()) {
             return new Step.Done();

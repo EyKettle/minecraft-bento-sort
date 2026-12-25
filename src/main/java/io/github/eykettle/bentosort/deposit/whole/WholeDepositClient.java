@@ -22,6 +22,7 @@ import net.minecraft.world.item.ItemStack;
 /** Serializes native menu intents, not clicks or speculative client inventory changes. */
 public final class WholeDepositClient {
     private static final System.Logger LOGGER = System.getLogger(WholeDepositClient.class.getName());
+    private static final int MAX_WAIT_TICKS = 100;
 
     public record OperationSettings(LayoutSettings layout,
             DifferentialDepositPolicy.Options options, boolean guardBundles) {
@@ -70,6 +71,7 @@ public final class WholeDepositClient {
     private WholeDepositWire.Request inFlight;
     private WholeDepositWire.Reply receipt;
     private boolean draining;
+    private int waitingTicks;
 
     public WholeDepositClient(Player player, Supplier<AbstractContainerMenu> currentMenu,
             Transport transport, Protection protection, Observer observer) {
@@ -110,6 +112,9 @@ public final class WholeDepositClient {
         try {
             if (!current()) {
                 cancel();
+                return false;
+            }
+            if (!menu.getCarried().isEmpty()) {
                 return false;
             }
             Optional<DifferentialDepositPolicy.Attempt> attempt = DifferentialDepositPolicy.begin(
@@ -163,15 +168,28 @@ public final class WholeDepositClient {
         if (reply.after().isEmpty() || (reply.status() != WholeDepositWire.Status.APPLIED
                 && reply.status() != WholeDepositWire.Status.STALE_STOCK
                 && reply.status() != WholeDepositWire.Status.INVALID_PLAN)) {
-            cancel();
+            // An unconfirmed write can invalidate the server session. Discard
+            // old inputs and negotiate a new one for future gestures.
+            open(menu);
             return;
         }
         receipt = reply;
+        waitingTicks = 0;
         phase = Phase.STOCK;
-        update();
+        observeMenu();
     }
 
     public void update() {
+        Pending waiting = active;
+        observeMenu();
+        // Count only client ticks. A later menu change can permanently supersede
+        // a receipt, so a missing confirmation must not block future deposits.
+        if (waiting != null && active == waiting && ++waitingTicks >= MAX_WAIT_TICKS) {
+            open(menu);
+        }
+    }
+
+    private void observeMenu() {
         if (phase == Phase.UNAVAILABLE) {
             return;
         }
@@ -255,6 +273,7 @@ public final class WholeDepositClient {
                     return;
                 }
                 active = queue.removeFirst();
+                waitingTicks = 0;
                 Pending input = active;
                 Optional<WholeDepositSnapshot> read = WholeDepositSnapshot.read(menu, player, input.sourceSlot);
                 if (read.isEmpty() || !read.get().sameStructure(view)) {

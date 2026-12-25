@@ -130,14 +130,28 @@ public final class WholeDepositServer {
                 target, ItemStack.EMPTY, before.carried());
         List<ItemStack> original = before.cells();
         WholeDepositCommit.run(view.blockEntities(), () -> {
-            for (int cell = 0; cell < target.size(); cell++) {
-                if (!ItemStack.matches(original.get(cell), target.get(cell))) {
-                    view.storage(cell).set(target.get(cell).copy());
+            int cell = 0;
+            try {
+                for (; cell < target.size(); cell++) {
+                    if (!ItemStack.matches(original.get(cell), target.get(cell))) {
+                        view.storage(cell).set(target.get(cell).copy());
+                    }
                 }
-            }
-            source.get().set(ItemStack.EMPTY);
-            if (!WholeDepositWire.same(expected, view.read(request.sourceSlot()))) {
-                throw new IllegalStateException("Native setters did not preserve the complete target");
+                source.get().set(ItemStack.EMPTY);
+                if (!WholeDepositWire.same(expected, view.read(request.sourceSlot()))) {
+                    throw new IllegalStateException("Native setters did not preserve the complete target");
+                }
+            } catch (RuntimeException failure) {
+                // Restore only our writes while notifications are still deferred.
+                // Once publication starts other observers can have changed the stock.
+                if (cell == target.size()) {
+                    restore(source.get(), before.source(), ItemStack.EMPTY, failure);
+                    cell--;
+                }
+                for (; cell >= 0; cell--) {
+                    restore(view.storage(cell), original.get(cell), target.get(cell), failure);
+                }
+                throw failure;
             }
         });
         ensureCurrent(current, view);
@@ -151,6 +165,18 @@ public final class WholeDepositServer {
             throw new IllegalStateException("Native synchronization changed the complete target");
         }
         return reply(request, WholeDepositWire.Status.APPLIED, Optional.of(after));
+    }
+
+    private static void restore(Slot slot, ItemStack before, ItemStack written, RuntimeException failure) {
+        try {
+            if (!ItemStack.matches(before, written) && ItemStack.matches(slot.getItem(), written)) {
+                slot.set(before.copy());
+            }
+        } catch (RuntimeException restoreFailure) {
+            if (restoreFailure != failure) {
+                failure.addSuppressed(restoreFailure);
+            }
+        }
     }
 
     private Optional<List<ItemStack>> reconstruct(WholeDepositWire.Request request,

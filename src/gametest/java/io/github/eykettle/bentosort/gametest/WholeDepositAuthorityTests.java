@@ -241,16 +241,16 @@ public final class WholeDepositAuthorityTests {
     @GameTest(maxTicks = 40)
     public void partial_setter_failure_clears_scope(GameTestHelper helper) {
         Fixture fixture = physical(helper, false);
+        Stock before = fixture.stock();
         fixture.failSourceWrite = true;
         Reply reply = fixture.submit(fixture.request(1));
         helper.assertTrue(reply.status() == Status.UNKNOWN, "partial setter is unconfirmed");
-        helper.assertTrue(fixture.storage.getItem(0).getCount() == 8
-                && fixture.player.getInventory().getItem(9).getCount() == 5,
-                "partial native stock is synchronized, not silently rolled back or replayed");
-        helper.assertTrue(fixture.publications.size() == 2, "partial write retains notifications");
+        same(helper, before, fixture.stock());
+        same(helper, before, reply.after().orElseThrow());
+        helper.assertTrue(fixture.publications.size() == 4, "write and restoration both notify");
         fixture.failSourceWrite = false;
         fixture.outsidePublication();
-        helper.assertTrue(fixture.publications.size() == 3, "scope removed after native failure");
+        helper.assertTrue(fixture.publications.size() == 5, "scope removed after native failure");
         helper.succeed();
     }
 
@@ -310,6 +310,40 @@ public final class WholeDepositAuthorityTests {
     }
 
     @GameTest(maxTicks = 40)
+    public void client_busy_cursor_keeps_the_session(GameTestHelper helper) {
+        Flow flow = new Flow(simple(helper, 27), false);
+        flow.mirrorMenu.setCarried(new ItemStack(Items.DIRT));
+        helper.assertTrue(!flow.shift(27, false) && flow.requests.isEmpty(),
+                "an occupied cursor leaves the input to the usual route");
+        flow.mirrorMenu.setCarried(ItemStack.EMPTY);
+        helper.assertTrue(flow.shift(27, false) && flow.requests.size() == 1,
+                "the next eligible transfer still has its session");
+        flow.deliver(0);
+        helper.assertTrue(flow.completed == 1 && flow.cancelled == 0, "one complete transfer");
+        helper.succeed();
+    }
+
+    @GameTest(maxTicks = 40)
+    public void client_superseded_stock_does_not_block_future_deposits(GameTestHelper helper) {
+        Flow flow = new Flow(simple(helper, 27), false);
+        helper.assertTrue(flow.shift(27, true) && flow.shift(28, true), "two inputs are owned");
+        flow.nativeFixture.storage.setItem(1, new ItemStack(Items.DIRT));
+        flow.nativeFixture.menu.broadcastChanges();
+        flow.deliver(0);
+        for (int tick = 0; tick < 200; tick++) {
+            flow.client.update();
+        }
+        helper.assertTrue(flow.client.idle() && flow.cancelled == 1
+                && flow.requests.size() == 1 && flow.originals == 0,
+                "superseded stock cancels the queue without replay");
+        helper.assertTrue(flow.shift(28, true) && flow.requests.size() == 2,
+                "a new input can use a fresh offer");
+        flow.deliver(1);
+        helper.assertTrue(flow.completed == 1 && flow.client.idle(), "new input completes");
+        helper.succeed();
+    }
+
+    @GameTest(maxTicks = 40)
     public void client_fifo_actual_sync(GameTestHelper helper) {
         Flow flow = new Flow(simple(helper, 27), false);
         flow.holdSync = true;
@@ -318,6 +352,9 @@ public final class WholeDepositAuthorityTests {
         flow.deliver(0);
         helper.assertTrue(flow.requests.size() == 1 && flow.completed == 0 && !flow.client.idle(),
                 "a reply does not manufacture native stock");
+        for (int tick = 1; tick < 100; tick++) {
+            flow.client.update();
+        }
         flow.releaseSync();
         flow.client.update();
         helper.assertTrue(flow.requests.size() == 2 && flow.completed == 1,
@@ -353,9 +390,18 @@ public final class WholeDepositAuthorityTests {
         unknown.client.update();
         helper.assertTrue(unknown.client.idle() && unknown.cancelled == 1
                 && unknown.originals == 0 && unknown.completed == 0, "unknown never replays original");
-        helper.assertTrue(physical.storage.getItem(0).getCount() == 5
+        helper.assertTrue(physical.storage.getItem(0).isEmpty()
                 && physical.player.getInventory().getItem(9).getCount() == 5,
-                "partial native state is not claimed rolled back");
+                "a failed source write does not duplicate the deposited stack");
+        physical.failSourceWrite = false;
+        helper.assertTrue(unknown.shift(27, false) && unknown.requests.size() == 2,
+                "a new input uses a fresh session after an unconfirmed write");
+        unknown.deliver(0);
+        helper.assertTrue(!unknown.client.idle(), "a late reply cannot cancel the new transfer");
+        unknown.deliver(1);
+        helper.assertTrue(unknown.completed == 1 && unknown.originals == 0
+                && physical.storage.getItem(0).getCount() == 5
+                && physical.player.getInventory().getItem(9).isEmpty(), "fresh input applies once");
 
         Flow changed = new Flow(simple(helper, 27), false);
         helper.assertTrue(changed.shift(27, true) && changed.shift(28, true), "two owned inputs");

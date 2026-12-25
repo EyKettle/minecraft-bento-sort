@@ -72,7 +72,7 @@ class ConfigStoreTest {
     void aPartialTemporaryWriteKeepsOldBytesAndTheChangedSession() throws IOException {
         Path file = oldFile();
         ConfigStore store = new ConfigStore(() -> file, item -> Set.of(), (temporary, json) -> {
-            assertEquals(file.getParent(), temporary.getParent());
+            assertTrue(Files.isSameFile(file.getParent(), temporary.getParent()));
             assertOldFile(file);
             Files.writeString(temporary, "{partial", StandardCharsets.UTF_8);
             throw new IOException("controlled write failure");

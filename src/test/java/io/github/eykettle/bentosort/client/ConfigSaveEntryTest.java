@@ -50,7 +50,7 @@ class ConfigSaveEntryTest {
 
     private ConfigStore failingStore(Path file) {
         return new ConfigStore(() -> file, item -> Set.of(), (temporary, json) -> {
-            assertEquals(file.getParent(), temporary.getParent());
+            assertTrue(Files.isSameFile(file.getParent(), temporary.getParent()));
             assertOldFile(file);
             Files.writeString(temporary, "{partial", StandardCharsets.UTF_8);
             throw new IOException("controlled write failure");

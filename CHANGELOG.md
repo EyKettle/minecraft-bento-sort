@@ -1,8 +1,11 @@
 # Changelog
 
-User-visible changes by version.
+All notable changes to this project will be documented in this file.
 
-## Unreleased
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
 
 ### Fixed
 
@@ -36,7 +39,7 @@ User-visible changes by version.
 - When saving a setting fails, commands and the settings screen report the error;
   the new choice remains usable for that session.
 
-## [0.3.0] — 2026-12-08
+## [0.3.0] - 2026-12-08
 
 ### Added
 
@@ -64,7 +67,7 @@ User-visible changes by version.
 - Tags in the family table now match their items, with the first matching family
   taking precedence.
 
-## [0.2.3] — 2026-12-06
+## [0.2.3] - 2026-12-06
 
 ### Fixed
 
@@ -78,7 +81,7 @@ User-visible changes by version.
   tag was rewritten to put the tag first the next time the settings screen saved,
   so a player's own line came back changed.
 
-## [0.2.2] — 2026-12-06
+## [0.2.2] - 2026-12-06
 
 ### Fixed
 
@@ -87,7 +90,7 @@ User-visible changes by version.
   so no click ever reached it and every shift-click went to the game instead.
   Managed deposit works again, in any of its three modes.
 
-## [0.2.1] — 2026-12-06
+## [0.2.1] - 2026-12-06
 
 ### Fixed
 
@@ -123,7 +126,7 @@ User-visible changes by version.
   container. The reverse is left to the game, which fills the hotbar before the
   main grid.
 
-## [0.2.0] — 2026-12-06
+## [0.2.0] - 2026-12-06
 
 ### Added
 
@@ -143,7 +146,7 @@ User-visible changes by version.
   that acts on a container now asks one gate what the open screen allows, rather
   than each path deciding for itself.
 
-## [0.1.1] — 2026-12-05
+## [0.1.1] - 2026-12-05
 
 ### Changed
 
@@ -163,7 +166,7 @@ User-visible changes by version.
 - The strip binding reads `Ctrl+R` instead of a bare `R`, which is the key it is
   actually pressed with. A strip sort given a key of its own shows that key alone.
 
-## [0.1.0] — 2026-12-05
+## [0.1.0] - 2026-12-05
 
 ### Added
 
@@ -182,8 +185,15 @@ User-visible changes by version.
 - A layout configuration file at `config/bento-sort.json`, which is read as far
   as it goes and reports what it could not read instead of failing.
 - English and Chinese text.
-
-### Notes
-
 - Cloth Config and Mod Menu are optional. Without them the mod sorts and the
   commands work; the settings screen and the mod-list button are what they add.
+
+[Unreleased]: https://github.com/EyKettle/minecraft-bento-sort/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/EyKettle/minecraft-bento-sort/compare/v0.3.0...v0.3.1
+[0.3.0]: https://github.com/EyKettle/minecraft-bento-sort/compare/v0.2.3...v0.3.0
+[0.2.3]: https://github.com/EyKettle/minecraft-bento-sort/compare/v0.2.2...v0.2.3
+[0.2.2]: https://github.com/EyKettle/minecraft-bento-sort/compare/v0.2.1...v0.2.2
+[0.2.1]: https://github.com/EyKettle/minecraft-bento-sort/compare/v0.2.0...v0.2.1
+[0.2.0]: https://github.com/EyKettle/minecraft-bento-sort/compare/v0.1.1...v0.2.0
+[0.1.1]: https://github.com/EyKettle/minecraft-bento-sort/compare/v0.1.0...v0.1.1
+[0.1.0]: https://github.com/EyKettle/minecraft-bento-sort/releases/tag/v0.1.0
